@@ -1,0 +1,110 @@
+#include "scene.h"
+#include "test.h"
+
+using namespace orbit;
+
+TEST(scene_parses_world_directives) {
+  Scene s = parseScene(
+      "# a comment\n"
+      "title My Scene\n"
+      "gravity 0 -5\n"
+      "timestep 0.01\n"
+      "iterations 12\n"
+      "warmstart off\n"
+      "view -5 -1 5 9\n");
+  CHECK(s.world.settings.gravity == Vec2(0, -5));
+  CHECK_NEAR(s.world.settings.dt, 0.01, 1e-12);
+  CHECK_EQ(s.world.settings.iterations, 12);
+  CHECK(!s.world.settings.warmStarting);
+  CHECK(s.hasView);
+  CHECK(s.view.hi == Vec2(5, 9));
+  CHECK(s.title == "My Scene");
+}
+
+TEST(scene_parses_bodies_with_options) {
+  Scene s = parseScene(
+      "circle pos=1,2 radius=0.5 vel=3,-1 omega=2 density=2 friction=0.3 restitution=0.9 name=ball\n"
+      "box pos=0,0 size=10,1 static angle=90 name=wall\n"
+      "polygon points=0,0;2,0;0,2 pos=5,5\n");
+  const auto& b = s.world.bodies();
+  CHECK_EQ(static_cast<int>(b.size()), 3);
+  CHECK(b[0].name == "ball");
+  CHECK(b[0].shape.type() == ShapeType::Circle);
+  CHECK(b[0].velocity == Vec2(3, -1));
+  CHECK_NEAR(b[0].angularVelocity, 2.0, 1e-12);
+  CHECK_NEAR(b[0].friction, 0.3, 1e-12);
+  CHECK_NEAR(b[0].restitution, 0.9, 1e-12);
+  CHECK_NEAR(b[0].mass, 2.0 * kPi * 0.25, 1e-9);
+  CHECK(b[1].isStatic);
+  CHECK_NEAR(b[1].angle, kPi / 2, 1e-12);  // degrees in the file, radians in the engine
+  CHECK(b[2].shape.vertexCount() == 3);
+  CHECK_EQ(b[2].id, 2);
+}
+
+TEST(scene_repeat_expands_bodies) {
+  Scene s = parseScene("box pos=0,0.5 size=1,1 repeat=4,0,1 name=crate\n");
+  const auto& b = s.world.bodies();
+  CHECK_EQ(static_cast<int>(b.size()), 4);
+  CHECK_NEAR(b[3].position.y, 3.5, 1e-12);
+  CHECK(b[0].name == "crate0");
+  CHECK(b[3].name == "crate3");
+}
+
+TEST(scene_defaults_apply) {
+  Scene s = parseScene("circle radius=1\n");
+  CHECK(!s.hasView);
+  CHECK(s.world.settings.gravity == Vec2(0, -9.81));
+  CHECK_NEAR(s.world.settings.dt, 1.0 / 60.0, 1e-12);
+  CHECK(s.world.settings.warmStarting);
+  CHECK_NEAR(s.world.bodies()[0].density, 1.0, 1e-12);
+}
+
+TEST(scene_reports_errors_with_line_numbers) {
+  struct Bad {
+    const char* text;
+    const char* needle;
+    int line;
+  };
+  const Bad cases[] = {
+      {"gravity 0\n", "usage: gravity", 1},
+      {"\n\nfoo 1 2\n", "unknown directive 'foo'", 3},
+      {"circle pos=1,2\n", "circle needs radius", 1},
+      {"circle radius=abc\n", "invalid number", 1},
+      {"circle radius=-1\n", "radius", 1},
+      {"box size=1\n", "expected x,y", 1},
+      {"box size=0,1\n", "positive", 1},
+      {"polygon points=0,0;1,1\n", "three", 1},
+      {"circle radius=1 colour=red\n", "unknown option 'colour'", 1},
+      {"circle radius=1 repeat=3,1\n", "repeat expects", 1},
+      {"timestep 0\n", "timestep must be", 1},
+      {"timestep 1\n", "timestep must be", 1},
+      {"iterations 0\n", "at least 1", 1},
+      {"warmstart maybe\n", "on or off", 1},
+      {"view 1 1 0 0\n", "x1 > x0", 1},
+      {"circle radius=1 density=-1\n", "negative", 1},
+      {"circle radius=1 pos=nan,0\n", "invalid number", 1},
+      {"# ok\ncircle radius=1\nbox\n", "box needs size", 3},
+  };
+  for (const Bad& c : cases) {
+    bool threw = false;
+    try {
+      parseScene(c.text);
+    } catch (const SceneError& e) {
+      threw = true;
+      std::string msg = e.what();
+      CHECK(msg.find(c.needle) != std::string::npos);
+      CHECK_EQ(e.line(), c.line);
+      CHECK(msg.rfind("line " + std::to_string(c.line), 0) == 0);
+    }
+    CHECK(threw);
+  }
+}
+
+TEST(scene_ignores_comments_and_blank_lines) {
+  Scene s = parseScene("\n   \n# only\ncircle radius=1 # trailing\n");
+  CHECK_EQ(static_cast<int>(s.world.bodies().size()), 1);
+}
+
+TEST(scene_missing_file_throws) {
+  CHECK_THROWS(loadSceneFile("/definitely/not/here.txt"));
+}
