@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
+#include <utility>
 #include <vector>
 
 #include "body.h"
@@ -13,8 +15,23 @@ struct WorldSettings {
   double dt = 1.0 / 60.0;
   int iterations = 20;           // sequential-impulse passes per step
   double slop = 0.005;           // penetration tolerated before correction
-  double correction = 0.4;       // fraction of penetration removed per step
+  double baumgarte = 0.2;        // fraction of overlap removed per step via velocity
+  double maxPushVelocity = 3.0;  // cap on the separating velocity from that correction
   double restitutionThreshold = 1.0;  // impacts slower than this do not bounce
+  bool warmStarting = true;           // reuse last step's contact impulses
+  double warmStartDistance = 0.05;    // max drift for matching a contact to last step's
+};
+
+// Impulses solved for one contact point last step, kept for warm starting.
+struct CachedContact {
+  Vec2 point;
+  double normalImpulse = 0.0;
+  double tangentImpulse = 0.0;
+};
+
+struct CachedManifold {
+  int count = 0;
+  CachedContact points[2];
 };
 
 struct StepStats {
@@ -59,11 +76,12 @@ class World {
   StepStats stats_;
   long stepCount_ = 0;
 
+  std::map<std::pair<int, int>, CachedManifold> cache_;  // ordered map keeps runs deterministic
+
   void integrateForces();
   void detectCollisions();
   void solveVelocities();
   void integratePositions();
-  void correctPositions();
 };
 
 }  // namespace orbit
