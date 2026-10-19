@@ -1,0 +1,55 @@
+#include "broadphase.h"
+
+#include <algorithm>
+
+namespace orbit {
+
+namespace {
+
+bool skipPair(const Body& a, const Body& b) { return !a.isDynamic() && !b.isDynamic(); }
+
+}  // namespace
+
+std::vector<BodyPair> findPairsBruteForce(const std::vector<Body>& bodies) {
+  std::vector<AABB> boxes;
+  boxes.reserve(bodies.size());
+  for (const Body& b : bodies) boxes.push_back(b.aabb());
+  std::vector<BodyPair> pairs;
+  for (std::size_t i = 0; i < bodies.size(); ++i) {
+    for (std::size_t j = i + 1; j < bodies.size(); ++j) {
+      if (skipPair(bodies[i], bodies[j])) continue;
+      if (boxes[i].overlaps(boxes[j])) pairs.emplace_back(static_cast<int>(i), static_cast<int>(j));
+    }
+  }
+  return pairs;
+}
+
+std::vector<BodyPair> findPairs(const std::vector<Body>& bodies) {
+  const std::size_t n = bodies.size();
+  std::vector<AABB> boxes;
+  boxes.reserve(n);
+  for (const Body& b : bodies) boxes.push_back(b.aabb());
+
+  std::vector<std::size_t> order(n);
+  for (std::size_t i = 0; i < n; ++i) order[i] = i;
+  std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+    if (boxes[a].lo.x != boxes[b].lo.x) return boxes[a].lo.x < boxes[b].lo.x;
+    return a < b;
+  });
+
+  std::vector<BodyPair> pairs;
+  for (std::size_t i = 0; i < n; ++i) {
+    const std::size_t a = order[i];
+    for (std::size_t j = i + 1; j < n; ++j) {
+      const std::size_t b = order[j];
+      if (boxes[b].lo.x > boxes[a].hi.x) break;
+      if (skipPair(bodies[a], bodies[b])) continue;
+      if (boxes[a].lo.y > boxes[b].hi.y || boxes[b].lo.y > boxes[a].hi.y) continue;
+      pairs.emplace_back(static_cast<int>(std::min(a, b)), static_cast<int>(std::max(a, b)));
+    }
+  }
+  std::sort(pairs.begin(), pairs.end());
+  return pairs;
+}
+
+}  // namespace orbit
