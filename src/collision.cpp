@@ -86,3 +86,136 @@ bool collidePolygonCircle(const Body& poly, const Body& circle, Manifold& m) {
   m.contacts[0] = {circle.position - m.normal * r, penetration};
   return true;
 }
+
+namespace {
+
+// Greatest separation of any face of A against polygon B. Positive means a
+// separating axis exists; the returned face index belongs to A.
+double findLeastPenetration(int& faceIndex, const Body& A, const Body& B) {
+  const std::vector<Vec2>& av = A.shape.vertices();
+  const std::vector<Vec2>& an = A.shape.normals();
+  double best = -std::numeric_limits<double>::max();
+  faceIndex = 0;
+  for (std::size_t i = 0; i < av.size(); ++i) {
+    const Vec2 nB = B.rot.applyInv(A.rot.apply(an[i]));
+    const Vec2 s = B.shape.support(-nB);
+    const Vec2 vB = B.rot.applyInv(A.rot.apply(av[i]) + A.position - B.position);
+    const double d = dot(nB, s - vB);
+    if (d > best) {
+      best = d;
+      faceIndex = static_cast<int>(i);
+    }
+  }
+  return best;
+}
+
+// Edge of the incident polygon most anti-parallel to the reference face.
+void findIncidentFace(Vec2 v[2], const Body& ref, const Body& inc, int referenceIndex) {
+  const Vec2 refNormal = inc.rot.applyInv(ref.rot.apply(ref.shape.normals()[static_cast<std::size_t>(referenceIndex)]));
+  const std::vector<Vec2>& iv = inc.shape.vertices();
+  const std::vector<Vec2>& in = inc.shape.normals();
+  std::size_t incident = 0;
+  double minDot = std::numeric_limits<double>::max();
+  for (std::size_t i = 0; i < in.size(); ++i) {
+    double d = dot(refNormal, in[i]);
+    if (d < minDot) {
+      minDot = d;
+      incident = i;
+    }
+  }
+  v[0] = inc.rot.apply(iv[incident]) + inc.position;
+  v[1] = inc.rot.apply(iv[(incident + 1) % iv.size()]) + inc.position;
+}
+
+// Clip the segment face[0..1] against the half-plane dot(n, p) <= c.
+int clipSegment(Vec2 n, double c, Vec2 face[2]) {
+  int sp = 0;
+  Vec2 out[2] = {face[0], face[1]};
+  const double d1 = dot(n, face[0]) - c;
+  const double d2 = dot(n, face[1]) - c;
+  if (d1 <= 0.0) out[sp++] = face[0];
+  if (d2 <= 0.0) out[sp++] = face[1];
+  if (d1 * d2 < 0.0) {
+    const double alpha = d1 / (d1 - d2);
+    out[sp++] = face[0] + (face[1] - face[0]) * alpha;
+  }
+  face[0] = out[0];
+  face[1] = out[1];
+  return sp;
+}
+
+// Prefer polygon A as the reference unless B is clearly better; this keeps
+// the choice stable frame to frame and avoids contact flicker.
+bool biasGreater(double a, double b) { return a >= b * 0.95 + a * 0.01; }
+
+}  // namespace
+
+bool collidePolygons(const Body& a, const Body& b, Manifold& m) {
+  int faceA = 0, faceB = 0;
+  const double penA = findLeastPenetration(faceA, a, b);
+  if (penA >= 0.0) return false;
+  const double penB = findLeastPenetration(faceB, b, a);
+  if (penB >= 0.0) return false;
+
+  const Body* ref;
+  const Body* inc;
+  int referenceIndex;
+  bool flip;
+  if (biasGreater(penB, penA)) {
+    ref = &b;
+    inc = &a;
+    referenceIndex = faceB;
+    flip = true;
+  } else {
+    ref = &a;
+    inc = &b;
+    referenceIndex = faceA;
+    flip = false;
+  }
+
+  Vec2 incidentFace[2];
+  findIncidentFace(incidentFace, *ref, *inc, referenceIndex);
+
+  const std::vector<Vec2>& rv = ref->shape.vertices();
+  const std::size_t i1 = static_cast<std::size_t>(referenceIndex);
+  const std::size_t i2 = (i1 + 1) % rv.size();
+  const Vec2 v1 = ref->rot.apply(rv[i1]) + ref->position;
+  const Vec2 v2 = ref->rot.apply(rv[i2]) + ref->position;
+
+  const Vec2 sideNormal = normalized(v2 - v1);
+  const Vec2 refFaceNormal(sideNormal.y, -sideNormal.x);
+  const double refC = dot(refFaceNormal, v1);
+  const double negSide = -dot(sideNormal, v1);
+  const double posSide = dot(sideNormal, v2);
+
+  if (clipSegment(-sideNormal, negSide, incidentFace) < 2) return false;
+  if (clipSegment(sideNormal, posSide, incidentFace) < 2) return false;
+
+  m.a = a.id;
+  m.b = b.id;
+  m.normal = flip ? -refFaceNormal : refFaceNormal;
+  m.count = 0;
+  for (int i = 0; i < 2; ++i) {
+    const double separation = dot(refFaceNormal, incidentFace[i]) - refC;
+    if (separation <= 0.0) m.contacts[m.count++] = {incidentFace[i], -separation};
+  }
+  return m.count > 0;
+}
+
+bool collide(const Body& a, const Body& b, Manifold& m) {
+  const bool ac = a.shape.type() == ShapeType::Circle;
+  const bool bc = b.shape.type() == ShapeType::Circle;
+  if (ac && bc) return collideCircles(a, b, m);
+  if (!ac && !bc) return collidePolygons(a, b, m);
+  if (ac) {
+    // Circle first: collide with swapped roles, then flip so the normal still runs a -> b.
+    if (!collidePolygonCircle(b, a, m)) return false;
+    m.a = a.id;
+    m.b = b.id;
+    m.normal = -m.normal;
+    return true;
+  }
+  return collidePolygonCircle(a, b, m);
+}
+
+}  // namespace orbit
