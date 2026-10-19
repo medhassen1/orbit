@@ -1,5 +1,7 @@
 #include "world.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "broadphase.h"
