@@ -10,7 +10,7 @@ bool collideCircles(const Body& a, const Body& b, Manifold& m) {
   const Vec2 d = b.position - a.position;
   const double r = ra + rb;
   const double distSq = lengthSq(d);
-  if (distSq >= r * r) return false;
+  if (distSq >= (r + kContactMargin) * (r + kContactMargin)) return false;
 
   m.a = a.id;
   m.b = b.id;
@@ -41,7 +41,7 @@ bool collidePolygonCircle(const Body& poly, const Body& circle, Manifold& m) {
   std::size_t face = 0;
   for (std::size_t i = 0; i < n; ++i) {
     double s = dot(norms[i], center - verts[i]);
-    if (s > r) return false;
+    if (s > r + kContactMargin) return false;
     if (s > separation) {
       separation = s;
       face = i;
@@ -63,13 +63,13 @@ bool collidePolygonCircle(const Body& poly, const Body& circle, Manifold& m) {
     if (d1 <= 0.0) {
       // Closest feature is vertex v1.
       Vec2 d = center - v1;
-      if (lengthSq(d) > r * r) return false;
+      if (lengthSq(d) > (r + kContactMargin) * (r + kContactMargin)) return false;
       double dist = length(d);
       localNormal = d / dist;
       penetration = r - dist;
     } else if (d2 <= 0.0) {
       Vec2 d = center - v2;
-      if (lengthSq(d) > r * r) return false;
+      if (lengthSq(d) > (r + kContactMargin) * (r + kContactMargin)) return false;
       double dist = length(d);
       localNormal = d / dist;
       penetration = r - dist;
@@ -127,15 +127,19 @@ void findIncidentFace(Vec2 v[2], const Body& ref, const Body& inc, int reference
   v[1] = inc.rot.apply(iv[(incident + 1) % iv.size()]) + inc.position;
 }
 
+// Points this far outside a side plane are still kept. Aligned boxes put
+// corners exactly on the plane, and rounding noise must not drop them.
+constexpr double kClipTolerance = 1e-7;
+
 // Clip the segment face[0..1] against the half-plane dot(n, p) <= c.
 int clipSegment(Vec2 n, double c, Vec2 face[2]) {
   int sp = 0;
   Vec2 out[2] = {face[0], face[1]};
   const double d1 = dot(n, face[0]) - c;
   const double d2 = dot(n, face[1]) - c;
-  if (d1 <= 0.0) out[sp++] = face[0];
-  if (d2 <= 0.0) out[sp++] = face[1];
-  if (d1 * d2 < 0.0) {
+  if (d1 <= kClipTolerance) out[sp++] = face[0];
+  if (d2 <= kClipTolerance) out[sp++] = face[1];
+  if (sp < 2 && d1 * d2 < 0.0) {
     const double alpha = d1 / (d1 - d2);
     out[sp++] = face[0] + (face[1] - face[0]) * alpha;
   }
@@ -153,9 +157,9 @@ bool biasGreater(double a, double b) { return a >= b * 0.95 + a * 0.01; }
 bool collidePolygons(const Body& a, const Body& b, Manifold& m) {
   int faceA = 0, faceB = 0;
   const double penA = findLeastPenetration(faceA, a, b);
-  if (penA >= 0.0) return false;
+  if (penA >= kContactMargin) return false;
   const double penB = findLeastPenetration(faceB, b, a);
-  if (penB >= 0.0) return false;
+  if (penB >= kContactMargin) return false;
 
   const Body* ref;
   const Body* inc;
@@ -197,7 +201,7 @@ bool collidePolygons(const Body& a, const Body& b, Manifold& m) {
   m.count = 0;
   for (int i = 0; i < 2; ++i) {
     const double separation = dot(refFaceNormal, incidentFace[i]) - refC;
-    if (separation <= 0.0) m.contacts[m.count++] = {incidentFace[i], -separation};
+    if (separation <= kContactMargin) m.contacts[m.count++] = {incidentFace[i], -separation};
   }
   return m.count > 0;
 }

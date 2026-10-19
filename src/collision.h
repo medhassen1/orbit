@@ -4,9 +4,14 @@
 
 namespace orbit {
 
+// Contacts are reported slightly before shapes touch so resting bodies never
+// lose contact between steps. The solver lets such "speculative" contacts
+// close their remaining gap but not cross it.
+constexpr double kContactMargin = 0.02;
+
 struct Contact {
-  Vec2 point;               // world-space contact position
-  double penetration = 0.0; // overlap depth along the normal, >= 0
+  Vec2 point;                // world-space contact position
+  double penetration = 0.0;  // overlap depth along the normal; negative = gap within the margin
 };
 
 // Contact manifold between two bodies. The normal points from a to b.
