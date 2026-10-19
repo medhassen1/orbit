@@ -67,3 +67,146 @@ struct Options {
 };
 
 }  // namespace
+
+namespace {
+
+const char* const kBodyKeys[] = {"pos",     "angle",    "vel",      "omega",  "density", "friction", "restitution",
+                                 "static",  "name",     "radius",   "size",   "points",  "repeat"};
+
+void rejectUnknownKeys(int line, const Options& opts) {
+  for (const auto& kv : opts.items) {
+    bool known = false;
+    for (const char* k : kBodyKeys) {
+      if (kv.first == k) known = true;
+    }
+    if (!known) throw SceneError(line, "unknown option '" + kv.first + "'");
+  }
+}
+
+Shape buildShape(int line, const std::string& kind, const Options& opts) {
+  try {
+    if (kind == "circle") {
+      if (!opts.has("radius")) throw SceneError(line, "circle needs radius=");
+      return Shape::circle(parseNumber(line, opts.get("radius"), "radius"));
+    }
+    if (kind == "box") {
+      if (!opts.has("size")) throw SceneError(line, "box needs size=w,h");
+      Vec2 size = parseVec(line, opts.get("size"), "size");
+      return Shape::box(size.x, size.y);
+    }
+    if (!opts.has("points")) throw SceneError(line, "polygon needs points=x,y;x,y;...");
+    std::vector<Vec2> pts;
+    for (const std::string& p : split(opts.get("points"), ';')) pts.push_back(parseVec(line, p, "points"));
+    return Shape::polygon(pts);
+  } catch (const std::invalid_argument& e) {
+    throw SceneError(line, e.what());
+  }
+}
+
+void addBodies(int line, World& world, const std::string& kind, const Options& opts) {
+  rejectUnknownKeys(line, opts);
+  Shape shape = buildShape(line, kind, opts);
+
+  BodyDef def;
+  if (opts.has("pos")) def.position = parseVec(line, opts.get("pos"), "pos");
+  if (opts.has("angle")) def.angle = degToRad(parseNumber(line, opts.get("angle"), "angle"));
+  if (opts.has("vel")) def.velocity = parseVec(line, opts.get("vel"), "vel");
+  if (opts.has("omega")) def.angularVelocity = parseNumber(line, opts.get("omega"), "omega");
+  if (opts.has("density")) def.density = parseNumber(line, opts.get("density"), "density");
+  if (opts.has("friction")) def.friction = parseNumber(line, opts.get("friction"), "friction");
+  if (opts.has("restitution")) def.restitution = parseNumber(line, opts.get("restitution"), "restitution");
+  def.isStatic = opts.has("static");
+  def.name = opts.get("name");
+  if (def.density < 0 || def.friction < 0 || def.restitution < 0) throw SceneError(line, "material values must not be negative");
+
+  int count = 1;
+  Vec2 step{0, 0};
+  if (opts.has("repeat")) {
+    std::vector<std::string> parts = split(opts.get("repeat"), ',');
+    if (parts.size() != 3) throw SceneError(line, "repeat expects N,dx,dy");
+    count = parseCount(line, parts[0], "repeat count");
+    step = {parseNumber(line, parts[1], "repeat dx"), parseNumber(line, parts[2], "repeat dy")};
+  }
+  const std::string baseName = def.name;
+  for (int i = 0; i < count; ++i) {
+    BodyDef d = def;
+    d.position = def.position + step * static_cast<double>(i);
+    if (!baseName.empty() && count > 1) d.name = baseName + std::to_string(i);
+    world.addBody(shape, d);
+  }
+}
+
+void expectArgs(int line, const std::vector<std::string>& tok, std::size_t n, const char* usage) {
+  if (tok.size() != n + 1) throw SceneError(line, std::string("usage: ") + usage);
+}
+
+}  // namespace
+
+Scene parseScene(std::istream& in) {
+  Scene scene;
+  std::string raw;
+  int line = 0;
+  while (std::getline(in, raw)) {
+    ++line;
+    std::size_t hash = raw.find('#');
+    if (hash != std::string::npos) raw.erase(hash);
+    std::istringstream ls(raw);
+    std::vector<std::string> tok;
+    for (std::string t; ls >> t;) tok.push_back(t);
+    if (tok.empty()) continue;
+
+    const std::string& cmd = tok[0];
+    WorldSettings& s = scene.world.settings;
+    if (cmd == "gravity") {
+      expectArgs(line, tok, 2, "gravity gx gy");
+      s.gravity = {parseNumber(line, tok[1], "gravity x"), parseNumber(line, tok[2], "gravity y")};
+    } else if (cmd == "timestep") {
+      expectArgs(line, tok, 1, "timestep seconds");
+      s.dt = parseNumber(line, tok[1], "timestep");
+      if (!(s.dt > 0.0 && s.dt <= 0.1)) throw SceneError(line, "timestep must be in (0, 0.1]");
+    } else if (cmd == "iterations") {
+      expectArgs(line, tok, 1, "iterations n");
+      s.iterations = parseCount(line, tok[1], "iterations");
+      if (s.iterations < 1) throw SceneError(line, "iterations must be at least 1");
+    } else if (cmd == "warmstart") {
+      expectArgs(line, tok, 1, "warmstart on|off");
+      if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "warmstart expects on or off");
+      s.warmStarting = tok[1] == "on";
+    } else if (cmd == "title") {
+      std::string rest = raw.substr(raw.find("title") + 5);
+      std::size_t b = rest.find_first_not_of(" \t");
+      scene.title = b == std::string::npos ? "" : rest.substr(b);
+    } else if (cmd == "view") {
+      expectArgs(line, tok, 4, "view x0 y0 x1 y1");
+      Vec2 lo{parseNumber(line, tok[1], "view x0"), parseNumber(line, tok[2], "view y0")};
+      Vec2 hi{parseNumber(line, tok[3], "view x1"), parseNumber(line, tok[4], "view y1")};
+      if (!(hi.x > lo.x && hi.y > lo.y)) throw SceneError(line, "view needs x1 > x0 and y1 > y0");
+      scene.hasView = true;
+      scene.view = AABB(lo, hi);
+    } else if (cmd == "circle" || cmd == "box" || cmd == "polygon") {
+      Options opts;
+      for (std::size_t i = 1; i < tok.size(); ++i) {
+        std::size_t eq = tok[i].find('=');
+        if (eq == std::string::npos) opts.items.emplace_back(tok[i], "");
+        else opts.items.emplace_back(tok[i].substr(0, eq), tok[i].substr(eq + 1));
+      }
+      addBodies(line, scene.world, cmd, opts);
+    } else {
+      throw SceneError(line, "unknown directive '" + cmd + "'");
+    }
+  }
+  return scene;
+}
+
+Scene parseScene(const std::string& text) {
+  std::istringstream in(text);
+  return parseScene(in);
+}
+
+Scene loadSceneFile(const std::string& path) {
+  std::ifstream in(path);
+  if (!in) throw std::runtime_error("cannot open scene file '" + path + "'");
+  return parseScene(in);
+}
+
+}  // namespace orbit
