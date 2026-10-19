@@ -119,8 +119,8 @@ TEST(world_ball_bounces_with_restitution) {
     peak = std::max(peak, w.body(id).position.y);
   }
   // e = 0.8 -> rebound height ~ e^2 * drop height (4.5 above resting centre 0.5)
-  CHECK(peak > 0.5 + 4.5 * 0.64 - 0.4);
-  CHECK(peak < 0.5 + 4.5 * 0.64 + 0.2);
+  CHECK(peak > 0.5 + 4.5 * 0.64 - 0.25);
+  CHECK(peak < 0.5 + 4.5 * 0.64 + 0.25);
 }
 
 TEST(world_ball_comes_to_rest_on_ground) {

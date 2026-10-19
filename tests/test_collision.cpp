@@ -40,8 +40,31 @@ TEST(collide_circles_separated_and_touching) {
   Body a = makeCircle(0, 0, 0, 1), b = makeCircle(1, 2.5, 0, 1);
   Manifold m;
   CHECK(!collideCircles(a, b, m));
+  // Exactly touching is a speculative contact with zero overlap.
   Body c = makeCircle(2, 2.0, 0, 1);
-  CHECK(!collideCircles(a, c, m));  // exactly touching is not a contact
+  CHECK(collideCircles(a, c, m));
+  CHECK_NEAR(m.contacts[0].penetration, 0.0, 1e-12);
+}
+
+TEST(collide_circles_speculative_margin) {
+  Body a = makeCircle(0, 0, 0, 1);
+  Manifold m;
+  Body inside = makeCircle(1, 2.0 + kContactMargin * 0.5, 0, 1);
+  CHECK(collideCircles(a, inside, m));
+  CHECK_NEAR(m.contacts[0].penetration, -kContactMargin * 0.5, 1e-12);  // negative = gap
+  Body outside = makeCircle(2, 2.0 + kContactMargin * 1.5, 0, 1);
+  CHECK(!collideCircles(a, outside, m));
+}
+
+TEST(collide_boxes_speculative_margin) {
+  Body a = makeBox(0, 0, 0, 2, 2);
+  Manifold m;
+  Body gap = makeBox(1, 0, 2.0 + kContactMargin * 0.5, 2, 2);
+  CHECK(collidePolygons(a, gap, m));
+  CHECK_EQ(m.count, 2);
+  CHECK_NEAR(m.contacts[0].penetration, -kContactMargin * 0.5, 1e-9);
+  Body far = makeBox(2, 0, 2.0 + kContactMargin * 1.5, 2, 2);
+  CHECK(!collidePolygons(a, far, m));
 }
 
 TEST(collide_circles_concentric_is_deterministic) {
