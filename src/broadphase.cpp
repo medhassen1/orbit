@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "collision.h"
+
 namespace orbit {
 
 namespace {
@@ -13,7 +15,7 @@ bool skipPair(const Body& a, const Body& b) { return !a.isDynamic() && !b.isDyna
 std::vector<BodyPair> findPairsBruteForce(const std::vector<Body>& bodies) {
   std::vector<AABB> boxes;
   boxes.reserve(bodies.size());
-  for (const Body& b : bodies) boxes.push_back(b.aabb());
+  for (const Body& b : bodies) boxes.push_back(b.aabb().expanded(kContactMargin * 0.5));
   std::vector<BodyPair> pairs;
   for (std::size_t i = 0; i < bodies.size(); ++i) {
     for (std::size_t j = i + 1; j < bodies.size(); ++j) {
@@ -28,7 +30,7 @@ std::vector<BodyPair> findPairs(const std::vector<Body>& bodies) {
   const std::size_t n = bodies.size();
   std::vector<AABB> boxes;
   boxes.reserve(n);
-  for (const Body& b : bodies) boxes.push_back(b.aabb());
+  for (const Body& b : bodies) boxes.push_back(b.aabb().expanded(kContactMargin * 0.5));
 
   std::vector<std::size_t> order(n);
   for (std::size_t i = 0; i < n; ++i) order[i] = i;
