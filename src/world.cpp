@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include "broadphase.h"
 
@@ -19,7 +20,6 @@ void World::step() {
   detectCollisions();
   solveVelocities();
   integratePositions();
-  correctPositions();
   ++stepCount_;
 }
 
@@ -52,6 +52,7 @@ namespace {
 
 // Per-contact data computed once per step and reused by every solver pass.
 struct ContactPoint {
+  Vec2 worldPoint;
   Vec2 rA, rB;
   double normalMass = 0.0;
   double tangentMass = 0.0;
@@ -88,6 +89,33 @@ Vec2 relativeVelocity(const Constraint& c, const ContactPoint& p) {
   return c.b->velocity + cross(c.b->angularVelocity, p.rB) - c.a->velocity - cross(c.a->angularVelocity, p.rA);
 }
 
+void warmStartConstraint(Constraint& c, const Manifold& m, const std::map<std::pair<int, int>, CachedManifold>& cache,
+                         double matchDistance) {
+  const auto it = cache.find(std::make_pair(m.a, m.b));
+  if (it == cache.end()) return;
+  const CachedManifold& old = it->second;
+  const double matchDistSq = matchDistance * matchDistance;
+  bool used[2] = {false, false};
+  for (int i = 0; i < c.count; ++i) {
+    ContactPoint& p = c.points[i];
+    int best = -1;
+    double bestDist = matchDistSq;
+    for (int j = 0; j < old.count; ++j) {
+      if (used[j]) continue;
+      const double d = distanceSq(p.worldPoint, old.points[j].point);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = j;
+      }
+    }
+    if (best < 0) continue;
+    used[best] = true;
+    p.normalImpulse = old.points[best].normalImpulse;
+    p.tangentImpulse = old.points[best].tangentImpulse;
+    applyImpulse(c, p, c.normal * p.normalImpulse + c.tangent * p.tangentImpulse);
+  }
+}
+
 }  // namespace
 
 void World::solveVelocities() {
@@ -100,18 +128,45 @@ void World::solveVelocities() {
     c.normal = m.normal;
     c.tangent = Vec2(m.normal.y, -m.normal.x);
     c.friction = std::sqrt(c.a->friction * c.b->friction);
-    const double e = std::min(c.a->restitution, c.b->restitution);
+    const double e = std::max(c.a->restitution, c.b->restitution);  // the bouncier surface wins
     c.count = m.count;
     for (int i = 0; i < m.count; ++i) {
       ContactPoint& p = c.points[i];
+      p.worldPoint = m.contacts[i].point;
       p.rA = m.contacts[i].point - c.a->position;
       p.rB = m.contacts[i].point - c.b->position;
       p.normalMass = effectiveMass(*c.a, *c.b, p.rA, p.rB, c.normal);
       p.tangentMass = effectiveMass(*c.a, *c.b, p.rA, p.rB, c.tangent);
       const double vn = dot(relativeVelocity(c, p), c.normal);
-      p.target = vn < -settings.restitutionThreshold ? -e * vn : 0.0;
+      const double bounce = vn < -settings.restitutionThreshold ? -e * vn : 0.0;
+      // Baumgarte: turn leftover overlap into a bounded separating velocity.
+      const double push = std::min(settings.baumgarte / settings.dt * std::max(m.contacts[i].penetration - settings.slop, 0.0),
+                                   settings.maxPushVelocity);
+      const double pen = m.contacts[i].penetration;
+      if (bounce > 0.0) p.target = std::max(bounce, push);
+      else if (pen < 0.0) p.target = pen / settings.dt;  // speculative: may close the gap, not cross it
+      else p.target = push;
     }
+    if (settings.warmStarting) warmStartConstraint(c, m, cache_, settings.warmStartDistance);
     constraints.push_back(c);
+  }
+
+  // Solve the highest contacts first. Weight travels downwards through a
+  // stack, so a top-down sweep converges in far fewer passes than bottom-up.
+  const Vec2 up = normalized(-settings.gravity);
+  if (up != Vec2(0, 0)) {
+    std::vector<std::pair<double, std::size_t>> order;
+    order.reserve(constraints.size());
+    for (std::size_t i = 0; i < constraints.size(); ++i) {
+      double height = -std::numeric_limits<double>::max();
+      for (int k = 0; k < constraints[i].count; ++k) height = std::max(height, dot(constraints[i].points[k].worldPoint, up));
+      order.emplace_back(-height, i);  // ascending on -height = descending height
+    }
+    std::sort(order.begin(), order.end());
+    std::vector<Constraint> sorted;
+    sorted.reserve(constraints.size());
+    for (const auto& o : order) sorted.push_back(constraints[o.second]);
+    constraints.swap(sorted);
   }
 
   for (int it = 0; it < settings.iterations; ++it) {
@@ -137,6 +192,17 @@ void World::solveVelocities() {
       }
     }
   }
+
+  // Remember the accumulated impulses so the next step can start from them.
+  cache_.clear();
+  for (const Constraint& c : constraints) {
+    CachedManifold cm;
+    cm.count = c.count;
+    for (int i = 0; i < c.count; ++i) {
+      cm.points[i] = {c.points[i].worldPoint, c.points[i].normalImpulse, c.points[i].tangentImpulse};
+    }
+    cache_[std::make_pair(c.a->id, c.b->id)] = cm;
+  }
 }
 
 void World::integratePositions() {
@@ -151,21 +217,6 @@ void World::integratePositions() {
     b.setAngle(b.angle + b.angularVelocity * dt);
     b.force = {0, 0};
     b.torque = 0.0;
-  }
-}
-
-void World::correctPositions() {
-  // Push overlapping bodies apart along the normal without adding velocity.
-  for (const Manifold& m : manifolds_) {
-    Body& a = body(m.a);
-    Body& b = body(m.b);
-    const double invSum = a.invMass + b.invMass;
-    if (invSum <= 0.0) continue;
-    double deepest = 0.0;
-    for (int i = 0; i < m.count; ++i) deepest = std::max(deepest, m.contacts[i].penetration);
-    const double amount = std::max(deepest - settings.slop, 0.0) / invSum * settings.correction;
-    a.position -= m.normal * (amount * a.invMass);
-    b.position += m.normal * (amount * b.invMass);
   }
 }
 
