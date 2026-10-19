@@ -1,0 +1,8 @@
+build/
+build-*/
+out/
+frames/
+*.o
+*.a
+.cache/
+compile_commands.json
