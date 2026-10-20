@@ -124,3 +124,37 @@ TEST(sensor_still_sees_a_body_that_fell_asleep_inside_it) {
   CHECK(w.eventLog().size() == 1);  // still inside; sleeping does not end the overlap
 }
 
+TEST(filter_mask_lets_a_body_fall_through_ground) {
+  World w;
+  BodyDef g;
+  g.position = {0, -0.5};
+  g.isStatic = true;
+  g.filter.category = 0x2;
+  w.addBody(Shape::box(20, 1), g);
+  BodyDef b;
+  b.position = {0, 2};
+  b.filter.category = 0x1;
+  b.filter.mask = 0x1;  // ignores category 2
+  const int ghost = w.addBody(Shape::circle(0.5), b);
+  BodyDef c = b;
+  c.position = {3, 2};
+  c.filter.mask = 0xFFFFFFFFu;
+  const int solid = w.addBody(Shape::circle(0.5), c);
+  for (int i = 0; i < 180; ++i) w.step();
+  CHECK(w.body(ghost).position.y < -3.0);
+  CHECK(w.body(solid).position.y > 0.4);
+}
+
+TEST(filter_negative_group_makes_overlapping_bodies_pass_through) {
+  World w;
+  w.settings.gravity = {0, 0};
+  BodyDef d;
+  d.filter.group = -1;
+  d.position = {0, 0};
+  w.addBody(Shape::box(1, 1), d);
+  d.position = {0.2, 0};
+  w.addBody(Shape::box(1, 1), d);
+  w.step();
+  CHECK(w.manifolds().empty());
+}
+
