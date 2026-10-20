@@ -92,3 +92,35 @@ TEST(broadphase_skips_sleeper_against_static_ground) {
   CHECK(findPairs(bodies).empty());
 }
 
+TEST(broadphase_keeps_sensors_watching_sleeping_bodies) {
+  std::vector<Body> bodies{circleAt(0, 0, 0.5, true), circleAt(0.5, 0)};
+  bodies[0].sensor = true;
+  bodies[1].awake = false;
+  CHECK(findPairs(bodies).size() == 1);   // so an exit is never missed
+  bodies[1].isStatic = true;
+  bodies[1].invMass = 0.0;
+  CHECK(findPairs(bodies).empty());       // sensor versus static is pointless
+}
+
+TEST(broadphase_ignores_pairs_of_sensors) {
+  std::vector<Body> bodies{circleAt(0, 0), circleAt(0.5, 0)};
+  bodies[0].sensor = true;
+  bodies[1].sensor = true;
+  CHECK(findPairs(bodies).empty());
+}
+
+TEST(broadphase_sweep_and_brute_force_agree_with_filters_and_sleep) {
+  Lcg rng;
+  std::vector<Body> bodies;
+  for (int i = 0; i < 80; ++i) {
+    Body b = circleAt(rng.next() * 10, rng.next() * 10, 0.4, i % 9 == 0);
+    b.filter.category = 1u << (i % 3);
+    b.filter.mask = 0xFFFFFFFFu ^ (1u << ((i + 1) % 3));
+    b.filter.group = (i % 7 == 0) ? -1 : 0;
+    b.awake = i % 5 != 0;
+    b.sensor = i % 11 == 0 && !b.isStatic;
+    bodies.push_back(b);
+  }
+  CHECK(findPairs(bodies) == findPairsBruteForce(bodies));
+}
+
