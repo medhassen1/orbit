@@ -1,0 +1,10 @@
+# Balls of different restitution dropped from the same height.
+title Bounce
+gravity 0 -9.81
+view -5 -1 5 9
+
+box pos=0,-0.5 size=30,1 static restitution=0 name=ground
+circle pos=-3,8 radius=0.5 restitution=0.2 name=dull
+circle pos=-1,8 radius=0.5 restitution=0.5 name=soft
+circle pos=1,8 radius=0.5 restitution=0.8 name=lively
+circle pos=3,8 radius=0.5 restitution=0.95 name=rubber
