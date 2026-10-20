@@ -145,3 +145,65 @@ TEST(sleep_manual_wake_and_sleep) {
   CHECK(w.body(a).velocity == Vec2(0, 0));
 }
 
+TEST(sleep_can_be_disabled_per_body_and_per_world) {
+  World w;
+  addGround(w);
+  const int stubborn = addBox(w, {0, 0.5});
+  w.body(stubborn).allowSleep = false;
+  const int other = addBox(w, {5, 0.5});
+  run(w, 200);
+  CHECK(!w.isAsleep(stubborn));
+  CHECK(w.isAsleep(other));
+
+  World never;
+  never.settings.allowSleeping = false;
+  addGround(never);
+  const int box = addBox(never, {0, 0.5});
+  run(never, 200);
+  CHECK(!never.isAsleep(box));
+}
+
+TEST(sleep_island_with_one_moving_body_stays_awake) {
+  World w;
+  addGround(w);
+  const int a = addBox(w, {0, 0.5});
+  const int b = addBox(w, {1.0, 0.5});  // touching a
+  w.body(b).velocity = {0, 0};
+  w.body(b).allowSleep = false;
+  run(w, 200);
+  CHECK(!w.isAsleep(a));  // a's island includes b, which refuses to sleep
+}
+
+TEST(sleep_jointed_bodies_sleep_and_wake_together) {
+  World w;
+  BodyDef s;
+  s.position = {0, 5};
+  s.isStatic = true;
+  const int pivot = w.addBody(Shape::box(0.2, 0.2), s);
+  const int bob = addBall(w, {0, 3}, 0.2);  // hangs straight down: already at rest
+  JointDef d;
+  d.type = JointType::Distance;
+  d.a = pivot;
+  d.b = bob;
+  d.length = 2.0;
+  w.addJoint(d);
+  run(w, 200);
+  CHECK(w.isAsleep(bob));
+  w.wake(bob);
+  CHECK(!w.isAsleep(bob));
+}
+
+TEST(sleep_does_not_change_where_things_settle) {
+  auto settle = [](bool sleeping) {
+    World w;
+    w.settings.allowSleeping = sleeping;
+    addGround(w);
+    for (int i = 0; i < 4; ++i) addBox(w, {0.05 * i, 0.5 + i * 1.0});
+    run(w, 400);
+    return w.body(4).position;
+  };
+  const Vec2 a = settle(true);
+  const Vec2 b = settle(false);
+  CHECK(distance(a, b) < 0.02);
+}
+
