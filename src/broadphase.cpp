@@ -8,7 +8,21 @@ namespace orbit {
 
 namespace {
 
-bool skipPair(const Body& a, const Body& b) { return !a.isDynamic() && !b.isDynamic(); }
+// A body takes part in the simulation only while it is dynamic and awake.
+bool isActive(const Body& b) { return b.isDynamic() && b.awake; }
+
+bool skipPair(const Body& a, const Body& b) {
+  if (!shouldCollide(a.filter, b.filter)) return true;
+  // Sensors keep watching sleeping bodies so an exit is never missed, but two
+  // sensors, or a sensor and a static body, never matter to each other.
+  if (a.sensor || b.sensor) {
+    if (a.sensor && b.sensor) return true;
+    const Body& other = a.sensor ? b : a;
+    const Body& sensor = a.sensor ? a : b;
+    return !other.isDynamic() && !sensor.isDynamic();
+  }
+  return !isActive(a) && !isActive(b);
+}
 
 }  // namespace
 
