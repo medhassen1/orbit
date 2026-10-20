@@ -15,6 +15,7 @@ number (`line 7: circle needs radius=`).
 | `warmstart` | `on` or `off` | `on` | reuse last step's contact impulses |
 | `view` | `x0 y0 x1 y1` | fit to bodies | world rectangle shown in frames |
 | `sleeping` | `on` or `off` | `on` | let resting islands of bodies fall asleep |
+| `joint_iterations` | n (0 to 100) | `8` | position-correction passes over the joints each step; `0` falls back to a velocity bias |
 
 ## Bodies
 
