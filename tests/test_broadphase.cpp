@@ -63,3 +63,17 @@ TEST(broadphase_pairs_are_sorted_and_ordered) {
     if (i > 0) CHECK(pairs[i - 1] < pairs[i]);
   }
 }
+
+TEST(broadphase_skips_pairs_the_filter_forbids) {
+  Body a = circleAt(0, 0);
+  Body b = circleAt(0.5, 0);
+  a.filter.category = 0x1;
+  a.filter.mask = 0x1;
+  b.filter.category = 0x2;
+  std::vector<Body> bodies{a, b};
+  CHECK(findPairs(bodies).empty());
+  CHECK(findPairsBruteForce(bodies).empty());
+  bodies[0].filter.mask = 0xFF;  // now both agree
+  CHECK(findPairs(bodies).size() == 1);
+}
+
