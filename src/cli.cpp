@@ -237,8 +237,10 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
     std::snprintf(buf, sizeof buf, "energy %.4f -> %.4f, kinetic %.4f, momentum (%.4f, %.4f), peak contacts %ld\n", e0,
                   world.totalEnergy(), world.kineticEnergy(), world.momentum().x, world.momentum().y, maxContacts);
     out << buf;
-    std::snprintf(buf, sizeof buf, "sleeping %d of %zu bodies, %zu joints (worst error %.4f m), %zu sensor events\n",
-                  world.sleepingCount(), world.bodies().size(), world.joints().size(), worstJoint, world.eventLog().size());
+    std::size_t movable = 0;
+    for (const Body& b : world.bodies()) movable += b.isDynamic() ? 1 : 0;
+    std::snprintf(buf, sizeof buf, "sleeping %d of %zu dynamic bodies, %zu joints (worst error %.4f m), %zu sensor events\n",
+                  world.sleepingCount(), movable, world.joints().size(), worstJoint, world.eventLog().size());
     out << buf;
   }
   if (o.events) {
