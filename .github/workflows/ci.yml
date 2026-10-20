@@ -22,6 +22,11 @@ jobs:
       - run: ./build/orbit_tests
       - name: Smoke test the CLI
         run: ./build/orbit scenes/stack.txt --steps 120 --checksum --ascii
+      - name: Smoke test joints, sleeping and sensors
+        run: |
+          ./build/orbit scenes/car.txt --steps 120 --stats
+          ./build/orbit scenes/pile.txt --steps 400 --stats
+          ./build/orbit scenes/gate.txt --steps 120 --events
 
   sanitizers:
     runs-on: ubuntu-latest
