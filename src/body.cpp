@@ -15,6 +15,8 @@ Body Body::create(const Shape& shape, const BodyDef& def) {
   b.density = def.density;
   b.friction = def.friction;
   b.restitution = def.restitution;
+  b.linearDamping = def.linearDamping;
+  b.angularDamping = def.angularDamping;
   b.isStatic = def.isStatic;
   b.computeMass();
   if (b.isStatic) {

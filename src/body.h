@@ -19,6 +19,8 @@ struct BodyDef {
   double density = 1.0;
   double friction = 0.4;
   double restitution = 0.2;
+  double linearDamping = 0.0;   // 1/s, fraction of velocity lost per second
+  double angularDamping = 0.0;  // 1/s
   bool isStatic = false;
   std::string name;
 };
@@ -44,6 +46,8 @@ struct Body {
   double density = 1.0;
   double friction = 0.4;
   double restitution = 0.2;
+  double linearDamping = 0.0;
+  double angularDamping = 0.0;
   bool isStatic = false;
 
   static Body create(const Shape& shape, const BodyDef& def);
