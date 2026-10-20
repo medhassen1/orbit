@@ -22,7 +22,7 @@
 - Scene directives `joint`, `sleeping` and the `sensor`, `category`, `mask`, `group`, `nosleep` options, with line-numbered errors.
 - Seven scenes (pendulums, rope bridge, car, ragdoll, gate, pile, slider), a bridge generator and a gallery script.
 - Renderer: joint glyphs, grey sleeping bodies, dashed sensors; CLI `--events`, `--no-joints`, sleeper and joint statistics; `awake` CSV column.
-- About 100 new tests, including pendulum periods and spring frequency against theory, joint drift bounds and sleeping correctness.
+- 92 new tests (108 to 200), including pendulum periods and spring frequency against theory, joint drift bounds and sleeping correctness.
 
 ### Known limitations
 - Stacks taller than about five boxes topple (block solver planned).
