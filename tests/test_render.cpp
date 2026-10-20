@@ -119,8 +119,20 @@ TEST(trace_writes_header_and_rows) {
   w.step();
   trace.sample(w);
   std::string csv = out.str();
-  CHECK(csv.rfind("step,time,id,name,x,y,angle,vx,vy,omega\n", 0) == 0);
+  CHECK(csv.rfind("step,time,id,name,x,y,angle,vx,vy,omega,awake\n", 0) == 0);
   CHECK_EQ(countOf(csv, "\n"), 1 + 3 + 3);
   CHECK(csv.find(",ball,") != std::string::npos);
   CHECK(csv.find("\n1,0.016667,") != std::string::npos);
+}
+
+TEST(trace_records_whether_each_body_is_awake) {
+  World w = smallWorld();
+  w.sleep(2);
+  std::ostringstream out;
+  CsvTrace trace(out);
+  trace.sample(w);
+  const std::string csv = out.str();
+  CHECK(csv.find(",ball,") != std::string::npos);
+  CHECK(countOf(csv, ",0\n") == 1);   // only the sleeping box
+  CHECK(countOf(csv, ",1\n") == 2);   // the ball; the static ground never sleeps
 }

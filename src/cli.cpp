@@ -36,7 +36,9 @@ const char* usageText() {
          "  --contacts      draw contact points in SVG frames\n"
          "  --ascii         print the final state as text art\n"
          "  --checksum      print a hash of the final state\n"
-         "  --stats         print energy, momentum and contact statistics\n"
+         "  --stats         print energy, momentum, contact, sleeping and joint statistics\n"
+         "  --events        print sensor begin/end events\n"
+         "  --no-joints     do not draw joints in SVG frames\n"
          "  --version       print the version\n"
          "  --help          show this message\n";
 }
@@ -77,6 +79,10 @@ bool parseArgs(int argc, const char* const* argv, CliOptions& out, std::string& 
       out.checksum = true;
     } else if (a == "--stats") {
       out.stats = true;
+    } else if (a == "--events") {
+      out.events = true;
+    } else if (a == "--no-joints") {
+      out.hideJoints = true;
     } else if (a == "--aabbs") {
       out.aabbs = true;
     } else if (a == "--steps" || a == "--every" || a == "--width" || a == "--cols" || a == "--rows" || a == "--fps") {
@@ -186,11 +192,13 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   ro.width = o.width;
   ro.showContacts = o.contacts;
   ro.showAabbs = o.aabbs;
+  ro.showJoints = !o.hideJoints;
   std::vector<std::string> htmlFrames;
   const bool wantFrames = !o.outDir.empty() || !o.htmlPath.empty();
   const double e0 = world.totalEnergy();
   int frames = 0;
   long maxContacts = 0;
+  double worstJoint = 0.0;
 
   auto emit = [&](int step) {
     if (trace) trace->sample(world);
@@ -209,6 +217,7 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   for (int step = 1; step <= o.steps; ++step) {
     world.step();
     maxContacts = std::max<long>(maxContacts, world.stats().contacts);
+    for (const Joint& j : world.joints()) worstJoint = std::max(worstJoint, j.positionError(world.bodies()));
     if (step % o.every == 0 || step == o.steps) emit(step);
   }
 
@@ -228,6 +237,19 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
     std::snprintf(buf, sizeof buf, "energy %.4f -> %.4f, kinetic %.4f, momentum (%.4f, %.4f), peak contacts %ld\n", e0,
                   world.totalEnergy(), world.kineticEnergy(), world.momentum().x, world.momentum().y, maxContacts);
     out << buf;
+    std::snprintf(buf, sizeof buf, "sleeping %d of %zu bodies, %zu joints (worst error %.4f m), %zu sensor events\n",
+                  world.sleepingCount(), world.bodies().size(), world.joints().size(), worstJoint, world.eventLog().size());
+    out << buf;
+  }
+  if (o.events) {
+    auto label = [&](int id) {
+      const std::string& n = world.body(id).name;
+      return n.empty() ? "#" + std::to_string(id) : n;
+    };
+    for (const SensorEvent& e : world.eventLog()) {
+      out << "step " << e.step << ": " << label(e.other) << (e.kind == SensorEvent::Kind::Begin ? " entered " : " left ")
+          << label(e.sensor) << "\n";
+    }
   }
   if (o.checksum) {
     char buf[64];

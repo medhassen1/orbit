@@ -22,6 +22,8 @@ struct CliOptions {
   bool contacts = false;
   bool checksum = false;
   bool stats = false;
+  bool events = false;       // print the sensor event log
+  bool hideJoints = false;   // leave joints out of SVG frames
   bool help = false;
   bool version = false;
 };
