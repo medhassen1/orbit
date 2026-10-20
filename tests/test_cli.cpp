@@ -177,3 +177,26 @@ TEST(cli_writes_html_player_and_sized_ascii) {
   std::ostringstream e2;
   CHECK_EQ(runCli(unwritable, out, e2), 1);
 }
+
+TEST(cli_parses_events_and_no_joints_flags) {
+  CliOptions o;
+  std::string err;
+  CHECK(parse({"scene.txt", "--events", "--no-joints"}, o, err));
+  CHECK(o.events && o.hideJoints);
+  CliOptions d;
+  CHECK(parse({"scene.txt"}, d, err));
+  CHECK(!d.events && !d.hideJoints);
+}
+
+TEST(cli_events_lists_sensor_overlaps_by_name) {
+  CliOptions o;
+  std::string err;
+  std::string scene = scenesDir() + "/gate.txt";
+  CHECK(parse({scene.c_str(), "--steps", "120", "--events"}, o, err));
+  std::ostringstream out, errs;
+  CHECK_EQ(runCli(o, out, errs), 0);
+  const std::string text = out.str();
+  CHECK(text.find("step 56: silver0 entered counter") != std::string::npos);
+  CHECK(text.find("step 65: silver2 left counter") != std::string::npos);
+}
+
