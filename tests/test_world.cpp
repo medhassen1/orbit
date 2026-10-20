@@ -260,3 +260,17 @@ TEST(world_huge_damping_is_stable) {
   w.step();
   CHECK(std::fabs(w.body(id).velocity.x) < 1e-3);
 }
+
+TEST(world_free_spinning_body_keeps_its_spin) {
+  World w;
+  w.settings.gravity = {0, 0};
+  BodyDef d;
+  d.angularVelocity = 3.0;
+  d.velocity = {1, 2};
+  int id = w.addBody(Shape::box(2, 1), d);
+  for (int i = 0; i < 120; ++i) w.step();
+  CHECK_NEAR(w.body(id).angularVelocity, 3.0, 1e-12);
+  CHECK_NEAR(w.body(id).angle, 3.0 * 2.0, 1e-9);  // 120 steps at 1/60 s
+  CHECK_NEAR(w.body(id).position.x, 2.0, 1e-9);
+  CHECK_NEAR(w.body(id).position.y, 4.0, 1e-9);
+}
