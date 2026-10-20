@@ -54,3 +54,35 @@ TEST(scene_joint_distance_defaults_length_to_anchor_gap) {
   CHECK(r.world.joint(0).def().rope);
 }
 
+TEST(scene_joint_limits_and_motors) {
+  Scene s = parseScene(std::string(kBase) + "joint revolute a=hook b=ball anchor=0,5 limit=-30,45 motor=2,10\n");
+  const JointDef& d = s.world.joint(0).def();
+  CHECK(d.enableLimit && d.enableMotor);
+  CHECK_NEAR(d.lower, degToRad(-30), 1e-12);  // revolute limits are written in degrees
+  CHECK_NEAR(d.upper, degToRad(45), 1e-12);
+  CHECK_NEAR(d.motorSpeed, 2.0, 1e-12);
+  CHECK_NEAR(d.maxMotor, 10.0, 1e-12);
+
+  Scene p = parseScene(std::string(kBase) + "joint prismatic a=hook b=ball anchor=0,5 axis=1,0 limit=-1,2 motor=1,50\n");
+  CHECK_NEAR(p.world.joint(0).def().upper, 2.0, 1e-12);  // prismatic limits are metres
+}
+
+TEST(scene_joint_prismatic_axis_is_stored_in_body_a_frame) {
+  Scene s = parseScene(
+      "box pos=0,0 size=1,1 static angle=90 name=rail\n"
+      "box pos=0,0 size=1,1 name=cart\n"
+      "joint prismatic a=rail b=cart anchor=0,0 axis=0,1\n");
+  const Vec2 local = s.world.joint(0).def().localAxisA;
+  CHECK_NEAR(local.x, 1.0, 1e-9);  // world up is body A's local +x once A is turned 90 degrees
+  CHECK_NEAR(local.y, 0.0, 1e-9);
+}
+
+TEST(scene_joint_reference_angle_is_the_load_time_pose) {
+  Scene s = parseScene(
+      "box pos=0,0 size=1,1 static name=a\n"
+      "box pos=1,0 size=1,1 angle=30 name=b\n"
+      "joint weld a=a b=b anchor=0.5,0\n");
+  CHECK_NEAR(s.world.joint(0).def().referenceAngle, degToRad(30), 1e-12);
+  CHECK(s.world.joint(0).positionError(s.world.bodies()) < 1e-12);
+}
+
