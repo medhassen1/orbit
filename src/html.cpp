@@ -20,6 +20,7 @@ std::string jsEscape(const std::string& s) {
       out += "\\$";
     } else if (c == '<' && i + 1 < s.size() && s[i + 1] == '/') {
       out += "<\\/";
+      ++i;  // the '/' is already written
     } else {
       out += c;
     }

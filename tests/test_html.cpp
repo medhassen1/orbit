@@ -18,8 +18,8 @@ TEST(html_player_embeds_every_frame) {
   CHECK(html.rfind("<!doctype html>", 0) == 0);
   CHECK(html.find("<title>Demo</title>") != std::string::npos);
   CHECK(html.find("max=\"2\"") != std::string::npos);
-  CHECK(html.find("`<svg>a</svg>`") != std::string::npos);
-  CHECK(html.find("`<svg>c</svg>`") != std::string::npos);
+  CHECK(html.find("`<svg>a<\\/svg>`") != std::string::npos);
+  CHECK(html.find("`<svg>c<\\/svg>`") != std::string::npos);
   CHECK(html.find("const fps = 30;") != std::string::npos);
   CHECK(html.find("http") == std::string::npos);  // nothing external
 }
