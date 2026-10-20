@@ -360,3 +360,36 @@ TEST(joint_chain_hangs_without_stretching) {
   CHECK(w.body(joints.size() ? w.joint(joints.back()).def().b : 0).position.y < 10.0 - 4.0);
 }
 
+TEST(joint_simulation_is_deterministic) {
+  auto run = []() {
+    World w;
+    const int top = addStatic(w, {0, 10});
+    int prev = top;
+    Vec2 anchor{0, 10};
+    for (int i = 0; i < 6; ++i) {
+      const int link = addBox(w, {anchor.x + 0.25, anchor.y}, 0.5, 0.12);
+      w.addJoint(pin(w, JointType::Revolute, prev, link, anchor));
+      anchor.x += 0.5;
+      prev = link;
+    }
+    for (int i = 0; i < 300; ++i) w.step();
+    return w.checksum();
+  };
+  CHECK(run() == run());
+}
+
+TEST(joint_warm_starting_off_still_holds) {
+  World w;
+  w.settings.warmStarting = false;
+  w.settings.allowSleeping = false;
+  const int pivot = addStatic(w, {0, 5});
+  const int bob = addBall(w, {1.5, 5}, 0.2);
+  const int j = w.addJoint(pin(w, JointType::Revolute, pivot, bob, {0, 5}));
+  double worst = 0.0;
+  for (int i = 0; i < 300; ++i) {
+    w.step();
+    worst = std::max(worst, w.joint(j).positionError(w.bodies()));
+  }
+  CHECK(worst < 0.04);
+}
+
