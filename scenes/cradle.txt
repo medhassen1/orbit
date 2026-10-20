@@ -1,0 +1,13 @@
+# Five equal balls in a row; the first strikes the line and (with high
+# restitution) the last one flies off.
+title Cradle
+gravity 0 0
+view -3 -2 12 2
+
+box pos=4.5,-1.75 size=20,0.5 static name=floor
+box pos=4.5,1.75 size=20,0.5 static name=ceiling
+circle pos=0,0 radius=0.5 vel=5,0 restitution=1 friction=0 name=striker
+circle pos=2.0,0 radius=0.5 restitution=1 friction=0 name=c1
+circle pos=3.0,0 radius=0.5 restitution=1 friction=0 name=c2
+circle pos=4.0,0 radius=0.5 restitution=1 friction=0 name=c3
+circle pos=5.0,0 radius=0.5 restitution=1 friction=0 name=c4
