@@ -1,0 +1,17 @@
+# A cue ball breaks a triangle of five balls on a frictionless table.
+title Billiards
+gravity 0 0
+view -2 -3 12 3
+
+box pos=5,-2.75 size=14,0.5 static restitution=0.9 name=bottom
+box pos=5,2.75 size=14,0.5 static restitution=0.9 name=top
+box pos=-1.75,0 size=0.5,6 static restitution=0.9 name=left
+box pos=11.75,0 size=0.5,6 static restitution=0.9 name=right
+
+circle pos=0,0 radius=0.4 vel=9,0.05 restitution=0.95 friction=0 name=cue
+circle pos=6,0 radius=0.4 restitution=0.95 friction=0 name=b1
+circle pos=6.75,0.42 radius=0.4 restitution=0.95 friction=0 name=b2
+circle pos=6.75,-0.42 radius=0.4 restitution=0.95 friction=0 name=b3
+circle pos=7.5,0.84 radius=0.4 restitution=0.95 friction=0 name=b4
+circle pos=7.5,0 radius=0.4 restitution=0.95 friction=0 name=b5
+circle pos=7.5,-0.84 radius=0.4 restitution=0.95 friction=0 name=b6
