@@ -220,3 +220,14 @@ TEST(sleep_stats_count_awake_bodies_and_islands) {
   CHECK(w.stats().islands == 3);
 }
 
+TEST(sleep_stats_drop_to_zero_when_everything_sleeps) {
+  World w;
+  addGround(w);
+  addBox(w, {0, 0.5});
+  addBox(w, {4, 0.5});
+  run(w, 200);
+  CHECK(w.stats().awake == 0);
+  CHECK(w.stats().islands == 0);
+  CHECK(w.sleepingCount() == 2);
+}
+
