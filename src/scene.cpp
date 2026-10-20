@@ -72,7 +72,7 @@ struct Options {
 namespace {
 
 const char* const kBodyKeys[] = {"pos",     "angle",    "vel",      "omega",  "density", "friction", "restitution",
-                                 "static",  "name",     "radius",   "size",   "points",  "repeat"};
+                                 "static",  "damping", "spin_damping", "name",     "radius",   "size",   "points",  "repeat"};
 
 void rejectUnknownKeys(int line, const Options& opts) {
   for (const auto& kv : opts.items) {
@@ -116,6 +116,9 @@ void addBodies(int line, World& world, const std::string& kind, const Options& o
   if (opts.has("density")) def.density = parseNumber(line, opts.get("density"), "density");
   if (opts.has("friction")) def.friction = parseNumber(line, opts.get("friction"), "friction");
   if (opts.has("restitution")) def.restitution = parseNumber(line, opts.get("restitution"), "restitution");
+  if (opts.has("damping")) def.linearDamping = parseNumber(line, opts.get("damping"), "damping");
+  if (opts.has("spin_damping")) def.angularDamping = parseNumber(line, opts.get("spin_damping"), "spin_damping");
+  if (def.linearDamping < 0 || def.angularDamping < 0) throw SceneError(line, "damping must not be negative");
   def.isStatic = opts.has("static");
   def.name = opts.get("name");
   if (def.density < 0 || def.friction < 0 || def.restitution < 0) throw SceneError(line, "material values must not be negative");
