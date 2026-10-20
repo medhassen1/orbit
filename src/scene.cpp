@@ -327,6 +327,10 @@ Scene parseScene(std::istream& in) {
       expectArgs(line, tok, 1, "iterations n");
       s.iterations = parseCount(line, tok[1], "iterations");
       if (s.iterations < 1) throw SceneError(line, "iterations must be at least 1");
+    } else if (cmd == "joint_iterations") {
+      expectArgs(line, tok, 1, "joint_iterations n");
+      s.jointPositionIterations = parseCount(line, tok[1], "joint_iterations");
+      if (s.jointPositionIterations > 100) throw SceneError(line, "joint_iterations must be at most 100");
     } else if (cmd == "warmstart") {
       expectArgs(line, tok, 1, "warmstart on|off");
       if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "warmstart expects on or off");
