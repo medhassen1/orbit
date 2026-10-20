@@ -236,3 +236,37 @@ TEST(scene_car_drives_up_the_ramp_and_stops_at_the_wall) {
   CHECK(worstJointError(s.world) < 0.02);
 }
 
+TEST(scene_ragdoll_stays_in_one_piece) {
+  Scene s = loadSceneFile(scene("ragdoll"));
+  double worst = 0.0;
+  for (int i = 0; i < 900; ++i) {
+    s.world.step();
+    worst = std::max(worst, worstJointError(s.world));
+  }
+  CHECK(worst < 0.06);
+  const int head = bodyNamed(s.world, "head");
+  const int torso = bodyNamed(s.world, "torso");
+  CHECK(distance(s.world.body(head).position, s.world.body(torso).position) < 1.0);
+  CHECK(s.world.kineticEnergy() < 0.5);  // it has come to rest
+  // Elbow-like limits hold: no shin bends forward past its stop.
+  const int leg = bodyNamed(s.world, "leg_l");
+  const int shin = bodyNamed(s.world, "shin_l");
+  const double knee = s.world.body(shin).angle - s.world.body(leg).angle;
+  CHECK(knee < degToRad(5.0) + 0.1);
+  CHECK(knee > degToRad(-100.0) - 0.1);
+}
+
+TEST(scene_gate_stops_gold_lets_silver_through_and_counts_it) {
+  Scene s = run("gate", 360);
+  for (const char* n : {"gold0", "gold1", "gold2"}) CHECK(s.world.body(bodyNamed(s.world, n)).position.y > 4.0);
+  for (const char* n : {"silver0", "silver1", "silver2"}) CHECK(s.world.body(bodyNamed(s.world, n)).position.y < 0.8);
+  const int counter = bodyNamed(s.world, "counter");
+  int begins = 0, ends = 0;
+  for (const SensorEvent& e : s.world.eventLog()) {
+    CHECK(e.sensor == counter);
+    CHECK(s.world.body(e.other).name.rfind("silver", 0) == 0);
+    (e.kind == SensorEvent::Kind::Begin ? begins : ends)++;
+  }
+  CHECK(begins == 3 && ends == 3);
+}
+
