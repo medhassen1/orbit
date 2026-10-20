@@ -100,3 +100,24 @@ TEST(render_joints_can_be_hidden) {
   CHECK(countOf(r.svg(false), "r=\"4\"") == 0);
 }
 
+TEST(render_sleeping_bodies_turn_grey) {
+  Rig r;
+  const std::string awake = r.svg();
+  CHECK(countOf(awake, "65%,55%") == 1);
+  r.w.sleep(r.bob);
+  const std::string asleep = r.svg();
+  CHECK(countOf(asleep, "65%,55%") == 0);
+  CHECK(countOf(asleep, "18%,42%") == 1);
+}
+
+TEST(render_sensors_are_dashed_outlines_without_a_spoke) {
+  World w;
+  BodyDef d;
+  d.sensor = true;
+  d.isStatic = true;
+  w.addBody(Shape::circle(1.0), d);
+  const std::string svg = renderSvg(w, AABB({-2, -2}, {2, 2}));
+  CHECK(countOf(svg, "stroke-dasharray=\"6 4\"") == 1);
+  CHECK(countOf(svg, "<line") == 0);
+}
+
