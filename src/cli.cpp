@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <algorithm>
 
 #include "render.h"
 #include "scene.h"
