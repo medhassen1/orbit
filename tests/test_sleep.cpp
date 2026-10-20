@@ -68,3 +68,35 @@ TEST(sleep_sleeping_bodies_do_not_move_or_cost_contacts) {
   CHECK(w.stats().manifolds == 0);
 }
 
+TEST(sleep_whole_stack_sleeps_together) {
+  World w;
+  addGround(w);
+  const int a = addBox(w, {0, 0.5});
+  const int b = addBox(w, {0, 1.5});
+  const int c = addBox(w, {0, 2.5});
+  long firstAsleep = -1;
+  for (int i = 0; i < 400 && firstAsleep < 0; ++i) {
+    w.step();
+    if (w.isAsleep(a) || w.isAsleep(b) || w.isAsleep(c)) firstAsleep = w.stepCount();
+  }
+  CHECK(firstAsleep > 0);
+  CHECK(w.isAsleep(a) && w.isAsleep(b) && w.isAsleep(c));  // one island, one fate
+  CHECK(w.sleepingCount() == 3);
+}
+
+TEST(sleep_wakes_when_another_body_lands_on_it) {
+  World w;
+  addGround(w);
+  const int box = addBox(w, {0, 0.5});
+  run(w, 150);
+  CHECK(w.isAsleep(box));
+  const int ball = addBall(w, {0, 4.0}, 0.3);
+  bool woke = false;
+  for (int i = 0; i < 90; ++i) {
+    w.step();
+    woke = woke || !w.isAsleep(box);
+  }
+  CHECK(woke);                           // the landing ball woke the box
+  CHECK(w.body(ball).position.y > 0.9);  // and it rests on top instead of falling through
+}
+
