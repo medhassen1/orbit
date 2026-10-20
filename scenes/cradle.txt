@@ -1,13 +1,15 @@
-# Five equal balls in a row; the first strikes the line and (with high
-# restitution) the last one flies off.
+# A striker hits a row of equal balls. The gaps are wide enough that each
+# impact is a clean two-ball collision, so the momentum travels down the row
+# and the last ball leaves with the striker's speed.
 title Cradle
 gravity 0 0
-view -3 -2 12 2
+view -3 -2 14 2
 
-box pos=4.5,-1.75 size=20,0.5 static name=floor
-box pos=4.5,1.75 size=20,0.5 static name=ceiling
+box pos=5.5,-1.75 size=22,0.5 static name=floor
+box pos=5.5,1.75 size=22,0.5 static name=ceiling
+box pos=14.25,0 size=0.5,4 static restitution=1 name=end
 circle pos=0,0 radius=0.5 vel=5,0 restitution=1 friction=0 name=striker
 circle pos=2.0,0 radius=0.5 restitution=1 friction=0 name=c1
-circle pos=3.0,0 radius=0.5 restitution=1 friction=0 name=c2
-circle pos=4.0,0 radius=0.5 restitution=1 friction=0 name=c3
-circle pos=5.0,0 radius=0.5 restitution=1 friction=0 name=c4
+circle pos=3.5,0 radius=0.5 restitution=1 friction=0 name=c2
+circle pos=5.0,0 radius=0.5 restitution=1 friction=0 name=c3
+circle pos=6.5,0 radius=0.5 restitution=1 friction=0 name=c4
