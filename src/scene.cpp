@@ -3,7 +3,9 @@
 #include <cerrno>
 #include <cmath>
 #include <cstdlib>
+#include <cstdint>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <vector>
 
@@ -72,7 +74,8 @@ struct Options {
 namespace {
 
 const char* const kBodyKeys[] = {"pos",     "angle",    "vel",      "omega",  "density", "friction", "restitution",
-                                 "static",  "damping", "spin_damping", "name",     "radius",   "size",   "points",  "repeat"};
+                                 "static",  "damping", "spin_damping", "name",     "radius",   "size",   "points",  "repeat",
+                                 "sensor",  "category", "mask",    "group",   "nosleep"};
 
 void rejectUnknownKeys(int line, const Options& opts) {
   for (const auto& kv : opts.items) {
@@ -104,7 +107,19 @@ Shape buildShape(int line, const std::string& kind, const Options& opts) {
   }
 }
 
-void addBodies(int line, World& world, const std::string& kind, const Options& opts) {
+std::uint32_t parseMask(int line, const std::string& text, const std::string& what) {
+  if (text.empty()) throw SceneError(line, "missing value for " + what);
+  char* end = nullptr;
+  errno = 0;
+  const unsigned long v = std::strtoul(text.c_str(), &end, 0);  // decimal, 0x hex or 0 octal
+  if (end != text.c_str() + text.size() || errno != 0 || v > 0xFFFFFFFFul || text[0] == '-') {
+    throw SceneError(line, "invalid " + what + " '" + text + "' (use a number from 0 to 0xFFFFFFFF)");
+  }
+  return static_cast<std::uint32_t>(v);
+}
+
+void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const std::string& kind, const Options& opts) {
+  World& world = scene.world;
   rejectUnknownKeys(line, opts);
   Shape shape = buildShape(line, kind, opts);
 
@@ -120,6 +135,15 @@ void addBodies(int line, World& world, const std::string& kind, const Options& o
   if (opts.has("spin_damping")) def.angularDamping = parseNumber(line, opts.get("spin_damping"), "spin_damping");
   if (def.linearDamping < 0 || def.angularDamping < 0) throw SceneError(line, "damping must not be negative");
   def.isStatic = opts.has("static");
+  def.sensor = opts.has("sensor");
+  def.allowSleep = !opts.has("nosleep");
+  if (opts.has("category")) def.filter.category = parseMask(line, opts.get("category"), "category");
+  if (opts.has("mask")) def.filter.mask = parseMask(line, opts.get("mask"), "mask");
+  if (opts.has("group")) {
+    const double g = parseNumber(line, opts.get("group"), "group");
+    if (g != std::floor(g) || std::fabs(g) > 1e6) throw SceneError(line, "group must be a whole number");
+    def.filter.group = static_cast<int>(g);
+  }
   def.name = opts.get("name");
   if (def.density < 0 || def.friction < 0 || def.restitution < 0) throw SceneError(line, "material values must not be negative");
 
@@ -136,7 +160,11 @@ void addBodies(int line, World& world, const std::string& kind, const Options& o
     BodyDef d = def;
     d.position = def.position + step * static_cast<double>(i);
     if (!baseName.empty() && count > 1) d.name = baseName + std::to_string(i);
-    world.addBody(shape, d);
+    const int id = world.addBody(shape, d);
+    if (!d.name.empty()) {
+      if (names.count(d.name) != 0) throw SceneError(line, "body name '" + d.name + "' is already used");
+      names[d.name] = id;
+    }
   }
 }
 
@@ -148,6 +176,7 @@ void expectArgs(int line, const std::vector<std::string>& tok, std::size_t n, co
 
 Scene parseScene(std::istream& in) {
   Scene scene;
+  std::map<std::string, int> names;  // body name -> id, for joints
   std::string raw;
   int line = 0;
   while (std::getline(in, raw)) {
@@ -194,7 +223,7 @@ Scene parseScene(std::istream& in) {
         if (eq == std::string::npos) opts.items.emplace_back(tok[i], "");
         else opts.items.emplace_back(tok[i].substr(0, eq), tok[i].substr(eq + 1));
       }
-      addBodies(line, scene.world, cmd, opts);
+      addBodies(line, scene, names, cmd, opts);
     } else {
       throw SceneError(line, "unknown directive '" + cmd + "'");
     }
