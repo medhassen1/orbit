@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <stdexcept>
 
 #include "broadphase.h"
 
@@ -15,11 +16,25 @@ int World::addBody(Body body) {
   return bodies_.back().id;
 }
 
+int World::addJoint(JointDef def) {
+  const int n = static_cast<int>(bodies_.size());
+  if (def.a < 0 || def.a >= n || def.b < 0 || def.b >= n) throw std::invalid_argument("joint refers to an unknown body");
+  if (def.a == def.b) throw std::invalid_argument("a joint needs two different bodies");
+  const Vec2 axis = normalized(def.localAxisA);
+  def.localAxisA = axis == Vec2(0, 0) ? Vec2(1, 0) : axis;
+  const int id = static_cast<int>(joints_.size());
+  joints_.emplace_back(id, def);
+  if (!def.collideConnected) jointPairs_.insert(std::make_pair(std::min(def.a, def.b), std::max(def.a, def.b)));
+  return id;
+}
+
 void World::step() {
+  events_.clear();
   integrateForces();
   detectCollisions();
   solveVelocities();
   integratePositions();
+  updateSleeping();
   ++stepCount_;
 }
 
@@ -27,6 +42,11 @@ void World::integrateForces() {
   const double dt = settings.dt;
   for (Body& b : bodies_) {
     if (!b.isDynamic()) continue;
+    if (!b.awake) {
+      // A push on a sleeping body wakes it; otherwise it stays frozen.
+      if (b.force == Vec2(0, 0) && b.torque == 0.0) continue;
+      wake(b.id);
+    }
     // Semi-implicit Euler: velocities first, using the new velocity for positions.
     b.velocity += (settings.gravity + b.force * b.invMass) * dt;
     b.angularVelocity += b.torque * b.invInertia * dt;
@@ -41,14 +61,48 @@ void World::detectCollisions() {
   const std::vector<BodyPair> pairs = findPairs(bodies_);
   stats_ = StepStats{};
   stats_.pairs = static_cast<int>(pairs.size());
+  std::set<std::pair<int, int>> overlaps;
   for (const BodyPair& p : pairs) {
+    if (jointPairs_.count(p) != 0) continue;  // jointed bodies ignore each other
+    Body& a = body(p.first);
+    Body& b = body(p.second);
     Manifold m;
-    if (collide(body(p.first), body(p.second), m)) {
-      manifolds_.push_back(m);
-      stats_.contacts += m.count;
+    if (!collide(a, b, m)) continue;
+    if (a.sensor || b.sensor) {
+      // Sensors only report true overlap, not the speculative margin.
+      bool inside = false;
+      for (int i = 0; i < m.count; ++i) inside = inside || m.contacts[i].penetration > 0.0;
+      if (inside) overlaps.insert(a.sensor ? std::make_pair(a.id, b.id) : std::make_pair(b.id, a.id));
+      continue;
     }
+    // Something awake touching a sleeper wakes the sleeper's whole island.
+    if (!a.awake) wake(a.id);
+    if (!b.awake) wake(b.id);
+    manifolds_.push_back(m);
+    stats_.contacts += m.count;
   }
   stats_.manifolds = static_cast<int>(manifolds_.size());
+  emitSensorEvents(overlaps);
+}
+
+void World::emitSensorEvents(const std::set<std::pair<int, int>>& current) {
+  auto emit = [this](SensorEvent::Kind kind, const std::pair<int, int>& pr) {
+    SensorEvent e;
+    e.kind = kind;
+    e.step = stepCount_;
+    e.sensor = pr.first;
+    e.other = pr.second;
+    events_.push_back(e);
+    eventLog_.push_back(e);
+    if (onSensorEvent) onSensorEvent(e);
+  };
+  for (const auto& pr : current) {
+    if (sensorOverlaps_.count(pr) == 0) emit(SensorEvent::Kind::Begin, pr);
+  }
+  for (const auto& pr : sensorOverlaps_) {
+    if (current.count(pr) == 0) emit(SensorEvent::Kind::End, pr);
+  }
+  sensorOverlaps_ = current;
 }
 
 namespace {
@@ -172,7 +226,11 @@ void World::solveVelocities() {
     constraints.swap(sorted);
   }
 
+  const JointSolverParams jointParams{settings.dt, settings.jointBaumgarte, settings.jointMaxPush, settings.warmStarting};
+  for (Joint& j : joints_) j.prepare(bodies_, jointParams);
+
   for (int it = 0; it < settings.iterations; ++it) {
+    for (Joint& j : joints_) j.solve();  // joints first: contacts are the softer requirement
     for (Constraint& c : constraints) {
       for (int i = 0; i < c.count; ++i) {
         ContactPoint& p = c.points[i];
@@ -211,7 +269,7 @@ void World::solveVelocities() {
 void World::integratePositions() {
   const double dt = settings.dt;
   for (Body& b : bodies_) {
-    if (!b.isDynamic()) {
+    if (!b.isDynamic() || !b.awake) {
       b.force = {0, 0};
       b.torque = 0.0;
       continue;
@@ -220,6 +278,95 @@ void World::integratePositions() {
     b.setAngle(b.angle + b.angularVelocity * dt);
     b.force = {0, 0};
     b.torque = 0.0;
+  }
+}
+
+int World::sleepingCount() const {
+  int n = 0;
+  for (const Body& b : bodies_) n += (b.isDynamic() && !b.awake) ? 1 : 0;
+  return n;
+}
+
+void World::wake(int id) {
+  const int group = body(id).sleepGroup;
+  if (body(id).awake) return;
+  for (Body& b : bodies_) {
+    if (!b.awake && (b.id == id || (group >= 0 && b.sleepGroup == group))) {
+      b.awake = true;
+      b.sleepTime = 0.0;
+      b.sleepGroup = -1;
+    }
+  }
+}
+
+namespace {
+
+int findRoot(std::vector<int>& parent, int i) {
+  while (parent[static_cast<std::size_t>(i)] != i) {
+    parent[static_cast<std::size_t>(i)] = parent[static_cast<std::size_t>(parent[static_cast<std::size_t>(i)])];
+    i = parent[static_cast<std::size_t>(i)];
+  }
+  return i;
+}
+
+}  // namespace
+
+// Groups touching or jointed awake bodies into islands (union-find), and
+// puts an island to sleep once every body in it has been resting long enough.
+// Static bodies never join islands: they would glue the whole world together.
+void World::updateSleeping() {
+  if (!settings.allowSleeping) return;
+  const std::size_t n = bodies_.size();
+  std::vector<int> parent(n);
+  for (std::size_t i = 0; i < n; ++i) parent[i] = static_cast<int>(i);
+  auto unite = [&](int a, int b) {
+    if (!body(a).isDynamic() || !body(b).isDynamic()) return;
+    parent[static_cast<std::size_t>(findRoot(parent, a))] = findRoot(parent, b);
+  };
+  for (const Manifold& m : manifolds_) unite(m.a, m.b);
+  for (const Joint& j : joints_) unite(j.def().a, j.def().b);
+
+  const double linSq = settings.sleepLinearTolerance * settings.sleepLinearTolerance;
+  std::vector<double> islandRest(n, std::numeric_limits<double>::max());
+  for (Body& b : bodies_) {
+    if (!b.isDynamic() || !b.awake) continue;
+    const bool resting = b.allowSleep && lengthSq(b.velocity) <= linSq && std::fabs(b.angularVelocity) <= settings.sleepAngularTolerance;
+    b.sleepTime = resting ? b.sleepTime + settings.dt : 0.0;
+    double& rest = islandRest[static_cast<std::size_t>(findRoot(parent, b.id))];
+    rest = std::min(rest, b.sleepTime);
+  }
+  std::map<int, int> groupOfRoot;
+  for (Body& b : bodies_) {
+    if (!b.isDynamic() || !b.awake) continue;
+    const int root = findRoot(parent, b.id);
+    if (islandRest[static_cast<std::size_t>(root)] < settings.timeToSleep) continue;
+    auto it = groupOfRoot.find(root);
+    if (it == groupOfRoot.end()) it = groupOfRoot.emplace(root, nextSleepGroup_++).first;
+    b.awake = false;
+    b.sleepGroup = it->second;
+    b.velocity = {0, 0};
+    b.angularVelocity = 0.0;
+  }
+}
+
+void World::sleep(int id) {
+  if (!body(id).isDynamic()) return;
+  std::vector<int> parent(bodies_.size());
+  for (std::size_t i = 0; i < parent.size(); ++i) parent[i] = static_cast<int>(i);
+  auto unite = [&](int a, int b) {
+    if (!body(a).isDynamic() || !body(b).isDynamic()) return;
+    parent[static_cast<std::size_t>(findRoot(parent, a))] = findRoot(parent, b);
+  };
+  for (const Manifold& m : manifolds_) unite(m.a, m.b);
+  for (const Joint& j : joints_) unite(j.def().a, j.def().b);
+  const int root = findRoot(parent, id);
+  const int group = nextSleepGroup_++;
+  for (Body& b : bodies_) {
+    if (!b.isDynamic() || findRoot(parent, b.id) != root) continue;
+    b.awake = false;
+    b.sleepGroup = group;
+    b.velocity = {0, 0};
+    b.angularVelocity = 0.0;
   }
 }
 
@@ -260,6 +407,7 @@ std::uint64_t World::checksum() const {
     mix(b.velocity.x);
     mix(b.velocity.y);
     mix(b.angularVelocity);
+    mix(b.awake ? 1.0 : 0.0);
   }
   return h;
 }
