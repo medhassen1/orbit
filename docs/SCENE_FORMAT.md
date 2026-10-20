@@ -125,3 +125,26 @@ box pos=0,-0.5 size=30,1 static friction=0.7 name=ground
 box pos=0,0.5 size=1,1 repeat=5,0,1 name=crate
 circle pos=-3,6 radius=0.5 vel=2,0 restitution=0.6
 ```
+
+## Joint example: a motorised car
+
+```
+box pos=0,1.1 size=2.2,0.5 density=2 name=chassis
+circle pos=-0.8,0.6 radius=0.4 friction=1.2 name=wheel_rear
+circle pos=0.8,0.6 radius=0.4 friction=1.2 name=wheel_front
+
+joint revolute a=chassis b=wheel_rear  anchor=-0.8,0.6 motor=-14,60
+joint revolute a=chassis b=wheel_front anchor=0.8,0.6  motor=-14,30
+```
+
+The wheels spin clockwise at up to 14 rad/s, limited to 60 and 30 N m of
+torque. See `scenes/car.txt`, `scenes/ragdoll.txt` (limited joints),
+`scenes/rope.txt` (a chain pinned between two posts), `scenes/slider.txt`
+(prismatic joints and a spring) and `scenes/pendulums.txt`.
+
+## Errors
+
+Every error names the line: `line 12: unknown body 'wheel' for b= (use a body
+name or its index)`. Joint errors cover unknown bodies, a body joined to itself,
+missing or misplaced options (`limit` on a weld, `rope` on a revolute joint), a
+zero axis, `lower > upper`, and a rope that is also a spring.
