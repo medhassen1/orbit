@@ -157,3 +157,58 @@ TEST(scene_seesaw_stays_inside_walls) {
     CHECK(b.position.y > 0.0);
   }
 }
+
+namespace {
+
+Scene run(const char* name, int steps) {
+  Scene s = loadSceneFile(scene(name));
+  for (int i = 0; i < steps; ++i) s.world.step();
+  return s;
+}
+
+int bodyNamed(const World& w, const std::string& name) {
+  for (const Body& b : w.bodies()) {
+    if (b.name == name) return b.id;
+  }
+  return -1;
+}
+
+double worstJointError(const World& w) {
+  double worst = 0.0;
+  for (const Joint& j : w.joints()) worst = std::max(worst, j.positionError(w.bodies()));
+  return worst;
+}
+
+// Period from upward zero crossings of the bob's x offset from its pivot.
+double swingPeriod(const char* sceneName, const std::string& bob, double pivotX, int steps) {
+  Scene s = loadSceneFile(scene(sceneName));
+  const int id = bodyNamed(s.world, bob);
+  std::vector<double> crossings;
+  double prev = s.world.body(id).position.x - pivotX;
+  for (int i = 1; i <= steps; ++i) {
+    s.world.step();
+    const double cur = s.world.body(id).position.x - pivotX;
+    if (prev < 0.0 && cur >= 0.0) crossings.push_back((i - 1 + (-prev) / (cur - prev)) * s.world.settings.dt);
+    prev = cur;
+  }
+  if (crossings.size() < 3) return 0.0;
+  return (crossings.back() - crossings.front()) / static_cast<double>(crossings.size() - 1);
+}
+
+}  // namespace
+
+TEST(scene_pendulums_swing_with_their_theoretical_periods) {
+  const double ball = 2.0 * kPi * std::sqrt((4.0 + 0.5 * 0.25 * 0.25) / (9.81 * 2.0));  // L = 2, r = 0.25
+  CHECK_NEAR(swingPeriod("pendulums", "ball_a", -2.5, 60 * 20), ball, ball * 0.04);
+  CHECK_NEAR(swingPeriod("pendulums", "ball_b", 0.0, 60 * 20), ball, ball * 0.04);
+  const double bar = 2.0 * kPi * std::sqrt((4.0 / 3.0 + 0.2 * 0.2 / 12.0) / 9.81);  // uniform bar pivoted at its end
+  CHECK_NEAR(swingPeriod("pendulums", "rod_c", 2.5, 60 * 20), bar, bar * 0.04);
+}
+
+TEST(scene_pendulums_conserve_energy_closely) {
+  Scene s = loadSceneFile(scene("pendulums"));
+  const double e0 = s.world.totalEnergy();
+  for (int i = 0; i < 60 * 15; ++i) s.world.step();
+  CHECK(std::fabs(s.world.totalEnergy() - e0) / std::fabs(e0) < 0.01);
+}
+
