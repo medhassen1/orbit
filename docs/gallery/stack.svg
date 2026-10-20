@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640.000" height="640.000" viewBox="0 0 640.000 640.000">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="-880.000,640.000 1520.000,640.000 1520.000,560.000 -880.000,560.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="280.015,560.015 360.015,560.000 360.000,480.000 280.000,480.015" fill="hsl(137,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="279.999,480.037 359.999,480.030 359.992,400.030 279.992,400.037" fill="hsl(274,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="279.991,400.057 359.991,400.059 359.993,320.059 279.993,320.057" fill="hsl(51,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="279.993,320.076 359.993,320.082 360.000,240.082 280.000,240.076" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="280.001,240.089 360.001,240.099 360.011,160.099 280.011,160.089" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Box stack  step 360</text>
+</svg>

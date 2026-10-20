@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640.000" height="288.000" viewBox="0 0 640.000 288.000">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="-32.000,288.000 672.000,288.000 672.000,256.000 -32.000,256.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="-32.000,288.000 0.000,288.000 0.000,32.000 -32.000,32.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="640.000,288.000 672.000,288.000 672.000,32.000 640.000,32.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="304.000,256.000 336.000,256.000 320.000,230.400" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="194.969,204.963 445.830,256.000 447.425,248.161 196.564,197.123" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="414.173,241.396 432.988,245.223 436.816,226.409 418.001,222.581" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<circle cx="20.552" cy="240.000" r="16.000" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="20.552" y1="240.000" x2="6.525" y2="247.696" stroke="#0f172a" stroke-width="1.5"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Seesaw  step 360</text>
+</svg>

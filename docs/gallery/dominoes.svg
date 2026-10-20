@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640.000" height="280.000" viewBox="0 0 640.000 280.000">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="-280.000,280.000 920.000,280.000 920.000,240.000 -280.000,240.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="148.393,230.271 150.705,240.000 228.537,221.503 226.225,211.774" fill="hsl(137,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="191.503,230.460 193.853,240.180 271.611,221.373 269.261,211.654" fill="hsl(274,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="238.380,230.347 240.991,240.000 318.216,219.113 315.605,209.460" fill="hsl(51,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="280.491,230.422 283.364,240.000 359.990,217.013 357.117,207.434" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="321.405,230.569 324.729,240.000 400.180,213.406 396.855,203.975" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="363.151,230.889 367.273,240.000 440.160,207.022 436.038,197.911" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="406.750,226.901 411.724,235.577 481.126,195.784 476.152,187.109" fill="hsl(239,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="447.936,230.009 447.937,240.009 527.937,240.000 527.936,230.000" fill="hsl(16,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<circle cx="-58.546" cy="222.000" r="18.000" fill="hsl(153,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="-58.546" y1="222.000" x2="-65.603" y2="238.559" stroke="#0f172a" stroke-width="1.5"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Dominoes  step 360</text>
+</svg>

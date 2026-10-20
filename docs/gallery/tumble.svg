@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640.000" height="832.000" viewBox="0 0 640.000 832.000">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="-64.000,832.000 704.000,832.000 704.000,768.000 -64.000,768.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="0.000,832.000 64.000,832.000 64.000,320.000 0.000,320.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="576.000,832.000 640.000,832.000 640.000,320.000 576.000,320.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="108.931,702.145 69.417,768.000 144.054,768.000" fill="hsl(51,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="279.344,716.800 298.544,768.000 362.544,768.000 381.744,716.800 330.544,684.800" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="481.135,768.000 570.735,768.000 570.735,729.600 481.135,729.600" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<circle cx="240.241" cy="739.200" r="28.800" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="240.241" y1="739.200" x2="268.411" y2="733.206" stroke="#0f172a" stroke-width="1.5"/>
+<circle cx="425.057" cy="729.600" r="38.400" fill="hsl(239,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="425.057" y1="729.600" x2="457.570" y2="750.032" stroke="#0f172a" stroke-width="1.5"/>
+<polygon points="211.163,716.800 159.963,716.800 159.963,768.000 211.163,768.000" fill="hsl(16,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Tumble  step 360</text>
+</svg>
