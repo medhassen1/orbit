@@ -59,8 +59,11 @@ TEST(cli_rejects_bad_input) {
   std::string err;
   CHECK(!parse({}, o, err));
   CHECK(err == "missing scene file");
-  CHECK(!parse({"a.txt", "b.txt"}, o, err));
-  CHECK(!parse({"a.txt", "--steps"}, o, err));
+  CliOptions two;
+  CHECK(!parse({"a.txt", "b.txt"}, two, err));
+  CHECK(err.find("unexpected argument") != std::string::npos);
+  CliOptions dangling;
+  CHECK(!parse({"a.txt", "--steps"}, dangling, err));
   CHECK(err.find("needs a value") != std::string::npos);
 }
 

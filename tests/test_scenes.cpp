@@ -70,6 +70,7 @@ TEST(scene_billiards_conserves_momentum_inside_walls) {
   CHECK_NEAR(s.world.momentum().y, p0.y, mass * 0.05);
   for (int i = 0; i < 855; ++i) s.world.step();
   for (const Body& b : s.world.bodies()) {
+    if (!b.isDynamic()) continue;  // the walls themselves sit outside the playing area
     CHECK(b.position.x > -1.5 && b.position.x < 11.5);
     CHECK(b.position.y > -2.5 && b.position.y < 2.5);
   }
