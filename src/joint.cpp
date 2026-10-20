@@ -245,3 +245,123 @@ void Joint::warmStart() {
     }
   }
 }
+
+// ---- solving -----------------------------------------------------------
+
+void Joint::solve() {
+  if (!active_) return;
+  switch (def_.type) {
+    case JointType::Distance: solveDistance(); break;
+    case JointType::Revolute: solveRevolute(); break;
+    case JointType::Weld: solveWeld(); break;
+    case JointType::Prismatic: solvePrismatic(); break;
+  }
+}
+
+void Joint::solveDistance() {
+  const Vec2 vrel = b_->velocity + cross(b_->angularVelocity, rB_) - a_->velocity - cross(a_->angularVelocity, rA_);
+  const double cdot = dot(axis_, vrel);
+  double lambda = -mass_ * (cdot + bias_ + gamma_ * axisImpulse_);
+  if (def_.rope) {
+    // A rope can only pull the anchors together.
+    const double next = std::min(axisImpulse_ + lambda, 0.0);
+    lambda = next - axisImpulse_;
+    axisImpulse_ = next;
+  } else {
+    axisImpulse_ += lambda;
+  }
+  applyLinear(axis_ * lambda, rA_, rB_);
+}
+
+void Joint::solvePoint() {
+  const Vec2 cdot = b_->velocity + cross(b_->angularVelocity, rB_) - a_->velocity - cross(a_->angularVelocity, rA_);
+  const Vec2 impulse = pointMass_ * (-(cdot + pointBias_));
+  pointImpulse_ += impulse;
+  applyLinear(impulse, rA_, rB_);
+}
+
+void Joint::solveAngleRow() {
+  const double cdot = b_->angularVelocity - a_->angularVelocity;
+  const double lambda = -angleMass_ * (cdot + angleBias_);
+  angleImpulse_ += lambda;
+  applyAngular(lambda);
+}
+
+void Joint::solveWeld() {
+  solveAngleRow();
+  solvePoint();
+}
+
+// Revolute: motor, then the angle limits, then the pin. Limits are one-sided
+// rows (impulse never negative), so each only pushes back.
+void Joint::solveRevolute() {
+  if (def_.enableMotor) {
+    const double cdot = b_->angularVelocity - a_->angularVelocity - def_.motorSpeed;
+    const double maxImpulse = def_.maxMotor * params_.dt;
+    const double next = clampValue(motorImpulse_ - axisMass_ * cdot, -maxImpulse, maxImpulse);
+    applyAngular(next - motorImpulse_);
+    motorImpulse_ = next;
+  }
+  if (def_.enableLimit) {
+    {
+      const double cdot = b_->angularVelocity - a_->angularVelocity;
+      const double next = std::max(lowerImpulse_ - axisMass_ * (cdot + limitBiasLower_), 0.0);
+      applyAngular(next - lowerImpulse_);
+      lowerImpulse_ = next;
+    }
+    {
+      const double cdot = a_->angularVelocity - b_->angularVelocity;
+      const double next = std::max(upperImpulse_ - axisMass_ * (cdot + limitBiasUpper_), 0.0);
+      applyAngular(-(next - upperImpulse_));
+      upperImpulse_ = next;
+    }
+  }
+  solvePoint();
+}
+
+// Prismatic: motor and limits act along the slide axis; the perpendicular and
+// relative-angle rows hold the bodies on the rail.
+void Joint::solvePrismatic() {
+  auto axialSpeed = [&]() {
+    return dot(axis_, b_->velocity - a_->velocity) + axisA2_ * b_->angularVelocity - axisA1_ * a_->angularVelocity;
+  };
+  auto applyAxial = [&](double impulse) {
+    const Vec2 p = axis_ * impulse;
+    a_->velocity -= p * mA_;
+    a_->angularVelocity -= iA_ * axisA1_ * impulse;
+    b_->velocity += p * mB_;
+    b_->angularVelocity += iB_ * axisA2_ * impulse;
+  };
+  if (def_.enableMotor) {
+    const double maxImpulse = def_.maxMotor * params_.dt;
+    const double next = clampValue(motorImpulse_ - axisMass_ * (axialSpeed() - def_.motorSpeed), -maxImpulse, maxImpulse);
+    applyAxial(next - motorImpulse_);
+    motorImpulse_ = next;
+  }
+  if (def_.enableLimit) {
+    {
+      const double next = std::max(lowerImpulse_ - axisMass_ * (axialSpeed() + limitBiasLower_), 0.0);
+      applyAxial(next - lowerImpulse_);
+      lowerImpulse_ = next;
+    }
+    {
+      const double next = std::max(upperImpulse_ - axisMass_ * (-axialSpeed() + limitBiasUpper_), 0.0);
+      applyAxial(-(next - upperImpulse_));
+      upperImpulse_ = next;
+    }
+  }
+
+  // Perpendicular and relative-angle rows solved together as a 2x2 block.
+  const Vec2 n = perp(axis_);
+  const Vec2 cdot(dot(n, b_->velocity - a_->velocity) + perpS2_ * b_->angularVelocity - perpS1_ * a_->angularVelocity,
+                  b_->angularVelocity - a_->angularVelocity);
+  const Vec2 impulse = blockMass_ * (-(cdot + blockBias_));
+  blockImpulse_ += impulse;
+  const Vec2 p = n * impulse.x;
+  a_->velocity -= p * mA_;
+  a_->angularVelocity -= iA_ * (perpS1_ * impulse.x + impulse.y);
+  b_->velocity += p * mB_;
+  b_->angularVelocity += iB_ * (perpS2_ * impulse.x + impulse.y);
+}
+
+}  // namespace orbit
