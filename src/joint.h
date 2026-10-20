@@ -152,7 +152,6 @@ class Joint {
   void solveRevolute();
   void solvePrismatic();
   void solveWeld();
-  void solveLimits(double lowerC, double upperC, double cdotLower);
   void warmStart();
   double cap(double v) const;
   Vec2 cap(Vec2 v) const;

@@ -392,4 +392,3 @@ TEST(joint_warm_starting_off_still_holds) {
   }
   CHECK(worst < 0.04);
 }
-
