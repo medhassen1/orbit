@@ -168,6 +168,132 @@ void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const 
   }
 }
 
+
+Options optionsFrom(const std::vector<std::string>& tok, std::size_t first) {
+  Options opts;
+  for (std::size_t i = first; i < tok.size(); ++i) {
+    const std::size_t eq = tok[i].find('=');
+    if (eq == std::string::npos) opts.items.emplace_back(tok[i], "");
+    else opts.items.emplace_back(tok[i].substr(0, eq), tok[i].substr(eq + 1));
+  }
+  return opts;
+}
+
+// ---- joints --------------------------------------------------------------
+
+const char* const kJointKeys[] = {"a",     "b",     "anchor", "anchor_a", "anchor_b", "axis", "length",
+                                  "frequency", "damping", "limit", "motor",    "collide", "rope", "name"};
+
+int resolveBody(int line, const std::map<std::string, int>& names, int count, const std::string& ref, const char* which) {
+  if (ref.empty()) throw SceneError(line, std::string("joint needs ") + which + "=BODY");
+  const auto it = names.find(ref);
+  if (it != names.end()) return it->second;
+  if (ref.find_first_not_of("0123456789") == std::string::npos) {
+    const int id = std::atoi(ref.c_str());
+    if (id < count) return id;
+  }
+  throw SceneError(line, "unknown body '" + ref + "' for " + which + "= (use a body name or its index)");
+}
+
+Vec2 requireVec(int line, const Options& opts, const char* key, const char* joint) {
+  if (!opts.has(key)) throw SceneError(line, std::string(joint) + " joint needs " + key + "=x,y");
+  return parseVec(line, opts.get(key), key);
+}
+
+void addJointLine(int line, Scene& scene, const std::map<std::string, int>& names, const std::vector<std::string>& tok) {
+  if (tok.size() < 2) throw SceneError(line, "usage: joint distance|revolute|prismatic|weld a=BODY b=BODY ...");
+  const std::string& kind = tok[1];
+  const Options opts = optionsFrom(tok, 2);
+  for (const auto& kv : opts.items) {
+    bool known = false;
+    for (const char* k : kJointKeys) known = known || kv.first == k;
+    if (!known) throw SceneError(line, "unknown joint option '" + kv.first + "'");
+  }
+
+  JointDef def;
+  if (kind == "distance") def.type = JointType::Distance;
+  else if (kind == "revolute") def.type = JointType::Revolute;
+  else if (kind == "prismatic") def.type = JointType::Prismatic;
+  else if (kind == "weld") def.type = JointType::Weld;
+  else throw SceneError(line, "unknown joint type '" + kind + "' (expected distance, revolute, prismatic or weld)");
+
+  World& world = scene.world;
+  const int count = static_cast<int>(world.bodies().size());
+  def.a = resolveBody(line, names, count, opts.get("a"), "a");
+  def.b = resolveBody(line, names, count, opts.get("b"), "b");
+  if (def.a == def.b) throw SceneError(line, "a joint needs two different bodies");
+  const Body& A = world.body(def.a);
+  const Body& B = world.body(def.b);
+  def.name = opts.get("name");
+  def.collideConnected = opts.has("collide");
+  def.referenceAngle = B.angle - A.angle;  // the pose at load time is the joint's rest pose
+
+  const bool isDistance = def.type == JointType::Distance;
+  if (isDistance) {
+    Vec2 pa, pb;
+    if (opts.has("anchor")) {
+      pa = pb = parseVec(line, opts.get("anchor"), "anchor");
+    } else {
+      pa = requireVec(line, opts, "anchor_a", "distance");
+      pb = requireVec(line, opts, "anchor_b", "distance");
+    }
+    def.localAnchorA = A.toLocal(pa);
+    def.localAnchorB = B.toLocal(pb);
+    def.length = opts.has("length") ? parseNumber(line, opts.get("length"), "length") : distance(pa, pb);
+    if (def.length < 0) throw SceneError(line, "length must not be negative");
+    if (opts.has("frequency")) def.frequency = parseNumber(line, opts.get("frequency"), "frequency");
+    if (opts.has("damping")) def.dampingRatio = parseNumber(line, opts.get("damping"), "damping");
+    if (def.frequency < 0 || def.dampingRatio < 0) throw SceneError(line, "frequency and damping must not be negative");
+    def.rope = opts.has("rope");
+    if (def.rope && def.frequency > 0) throw SceneError(line, "a rope cannot also be a spring");
+  } else {
+    if (opts.has("anchor_a") || opts.has("anchor_b")) throw SceneError(line, "only distance joints take anchor_a and anchor_b; use anchor=x,y");
+    const Vec2 p = requireVec(line, opts, "anchor", kind.c_str());
+    def.localAnchorA = A.toLocal(p);
+    def.localAnchorB = B.toLocal(p);
+    for (const char* k : {"length", "frequency", "damping", "rope"}) {
+      if (opts.has(k)) throw SceneError(line, std::string("option ") + k + " only applies to distance joints");
+    }
+  }
+  if (def.type == JointType::Prismatic) {
+    const Vec2 axis = normalized(requireVec(line, opts, "axis", "prismatic"));
+    if (axis == Vec2(0, 0)) throw SceneError(line, "axis must not be the zero vector");
+    def.localAxisA = A.rot.applyInv(axis);
+  } else if (opts.has("axis")) {
+    throw SceneError(line, "only prismatic joints take axis=");
+  }
+
+  const bool canLimit = def.type == JointType::Revolute || def.type == JointType::Prismatic;
+  if (opts.has("limit")) {
+    if (!canLimit) throw SceneError(line, "limit= applies to revolute and prismatic joints only");
+    const std::vector<std::string> parts = split(opts.get("limit"), ',');
+    if (parts.size() != 2) throw SceneError(line, "limit expects lower,upper");
+    def.lower = parseNumber(line, parts[0], "limit lower");
+    def.upper = parseNumber(line, parts[1], "limit upper");
+    if (def.type == JointType::Revolute) {  // written in degrees
+      def.lower = degToRad(def.lower);
+      def.upper = degToRad(def.upper);
+    }
+    if (def.lower > def.upper) throw SceneError(line, "limit lower must not exceed upper");
+    def.enableLimit = true;
+  }
+  if (opts.has("motor")) {
+    if (!canLimit) throw SceneError(line, "motor= applies to revolute and prismatic joints only");
+    const std::vector<std::string> parts = split(opts.get("motor"), ',');
+    if (parts.size() != 2) throw SceneError(line, "motor expects speed,maxForce (maxTorque for revolute)");
+    def.motorSpeed = parseNumber(line, parts[0], "motor speed");
+    def.maxMotor = parseNumber(line, parts[1], "motor max");
+    if (def.maxMotor < 0) throw SceneError(line, "motor max must not be negative");
+    def.enableMotor = true;
+  }
+
+  try {
+    world.addJoint(def);
+  } catch (const std::invalid_argument& e) {
+    throw SceneError(line, e.what());
+  }
+}
+
 void expectArgs(int line, const std::vector<std::string>& tok, std::size_t n, const char* usage) {
   if (tok.size() != n + 1) throw SceneError(line, std::string("usage: ") + usage);
 }
@@ -216,14 +342,14 @@ Scene parseScene(std::istream& in) {
       if (!(hi.x > lo.x && hi.y > lo.y)) throw SceneError(line, "view needs x1 > x0 and y1 > y0");
       scene.hasView = true;
       scene.view = AABB(lo, hi);
+    } else if (cmd == "joint") {
+      addJointLine(line, scene, names, tok);
+    } else if (cmd == "sleeping") {
+      expectArgs(line, tok, 1, "sleeping on|off");
+      if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "sleeping expects on or off");
+      s.allowSleeping = tok[1] == "on";
     } else if (cmd == "circle" || cmd == "box" || cmd == "polygon") {
-      Options opts;
-      for (std::size_t i = 1; i < tok.size(); ++i) {
-        std::size_t eq = tok[i].find('=');
-        if (eq == std::string::npos) opts.items.emplace_back(tok[i], "");
-        else opts.items.emplace_back(tok[i].substr(0, eq), tok[i].substr(eq + 1));
-      }
-      addBodies(line, scene, names, cmd, opts);
+      addBodies(line, scene, names, cmd, optionsFrom(tok, 1));
     } else {
       throw SceneError(line, "unknown directive '" + cmd + "'");
     }
