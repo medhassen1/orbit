@@ -118,3 +118,42 @@ TEST(scenes_are_deterministic_across_runs) {
   };
   CHECK(run() == run());
 }
+
+TEST(scene_cradle_conserves_energy_and_passes_momentum_down_the_row) {
+  Scene s = loadSceneFile(scene("cradle"));
+  double e0 = s.world.totalEnergy();
+  // After the striker's first impact (~0.3 s) only c1 should be moving.
+  for (int i = 0; i < 18; ++i) s.world.step();
+  const Body* striker = nullptr;
+  const Body* c1 = nullptr;
+  for (const Body& b : s.world.bodies()) {
+    if (b.name == "striker") striker = &b;
+    if (b.name == "c1") c1 = &b;
+  }
+  CHECK(striker && c1);
+  CHECK(std::fabs(striker->velocity.x) < 0.05);
+  CHECK_NEAR(c1->velocity.x, 5.0, 0.05);
+  for (int i = 0; i < 600; ++i) s.world.step();
+  CHECK_NEAR(s.world.totalEnergy(), e0, e0 * 0.01);
+}
+
+TEST(scene_tumble_pile_settles_inside_the_bin) {
+  Scene s = loadSceneFile(scene("tumble"));
+  for (int i = 0; i < 900; ++i) s.world.step();
+  CHECK(s.world.kineticEnergy() < 0.05);
+  for (const Body& b : s.world.bodies()) {
+    if (!b.isDynamic()) continue;
+    CHECK(b.position.x > -4.0 && b.position.x < 4.0);
+    CHECK(b.position.y > 0.0 && b.position.y < 3.0);
+  }
+}
+
+TEST(scene_seesaw_stays_inside_walls) {
+  Scene s = loadSceneFile(scene("seesaw"));
+  for (int i = 0; i < 900; ++i) s.world.step();
+  for (const Body& b : s.world.bodies()) {
+    if (!b.isDynamic()) continue;
+    CHECK(b.position.x > -10.0 && b.position.x < 10.0);
+    CHECK(b.position.y > 0.0);
+  }
+}
