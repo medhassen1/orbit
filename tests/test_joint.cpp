@@ -574,3 +574,21 @@ TEST(joint_warm_starting_does_not_make_a_chain_worse) {
   CHECK(drift(true) <= drift(false) * 1.05);
 }
 
+TEST(joint_spring_has_no_position_error_even_when_stretched) {
+  World w;
+  w.settings.gravity = {0, 0};
+  const int anchor = addStatic(w, {0, 0});
+  const int ball = addBall(w, {3, 0}, 0.2);
+  JointDef d;
+  d.type = JointType::Distance;
+  d.a = anchor;
+  d.b = ball;
+  d.length = 1.0;
+  d.frequency = 2.0;
+  const int j = w.addJoint(d);
+  CHECK(w.joint(j).positionError(w.bodies()) == 0.0);
+  d.frequency = 0.0;
+  const int rigid = w.addJoint(d);
+  CHECK_NEAR(w.joint(rigid).positionError(w.bodies()), 2.0, 1e-9);
+}
+
