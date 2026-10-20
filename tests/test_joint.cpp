@@ -212,3 +212,58 @@ TEST(joint_weld_holds_a_cantilever) {
   CHECK(worst < 0.05);
   CHECK(std::fabs(w.body(beam).angle) < 0.05);
 }
+
+TEST(joint_revolute_limit_stops_the_swing) {
+  World w;
+  w.settings.allowSleeping = false;
+  const int pivot = addStatic(w, {0, 5});
+  const int arm = addBox(w, {1.0, 5}, 2.0, 0.2);  // horizontal arm hinged at its left end
+  JointDef d = pin(w, JointType::Revolute, pivot, arm, {0, 5});
+  d.enableLimit = true;
+  d.lower = -0.6;
+  d.upper = 0.4;
+  const int j = w.addJoint(d);
+  double lowest = 0.0, highest = 0.0;
+  for (int i = 0; i < 360; ++i) {
+    w.step();
+    const double a = w.joint(j).angle(w.bodies());
+    lowest = std::min(lowest, a);
+    highest = std::max(highest, a);
+  }
+  CHECK(lowest > -0.6 - 0.08);  // gravity swings it down; the lower limit catches it
+  CHECK(lowest < -0.5);         // ...and it actually reached the limit
+  CHECK(highest < 0.4 + 0.08);
+  CHECK(std::fabs(w.joint(j).angle(w.bodies()) - (-0.6)) < 0.05);  // rests on the stop
+}
+
+TEST(joint_revolute_motor_reaches_target_speed) {
+  World w;
+  w.settings.gravity = {0, 0};
+  w.settings.allowSleeping = false;
+  const int hub = addStatic(w, {0, 0});
+  const int wheel = addBox(w, {0, 0}, 1.0, 1.0);
+  JointDef d = pin(w, JointType::Revolute, hub, wheel, {0, 0});
+  d.enableMotor = true;
+  d.motorSpeed = 4.0;
+  d.maxMotor = 1000.0;
+  w.addJoint(d);
+  for (int i = 0; i < 60; ++i) w.step();
+  CHECK(std::fabs(w.body(wheel).angularVelocity - 4.0) < 0.05);
+}
+
+TEST(joint_motor_torque_limit_bounds_acceleration) {
+  World w;
+  w.settings.gravity = {0, 0};
+  w.settings.allowSleeping = false;
+  const int hub = addStatic(w, {0, 0});
+  const int wheel = addBox(w, {0, 0}, 1.0, 1.0);  // inertia = m (w^2+h^2)/12
+  JointDef d = pin(w, JointType::Revolute, hub, wheel, {0, 0});
+  d.enableMotor = true;
+  d.motorSpeed = 100.0;
+  d.maxMotor = 0.5;
+  w.addJoint(d);
+  for (int i = 0; i < 60; ++i) w.step();
+  const double expected = 0.5 / w.body(wheel).inertia * 1.0;  // torque / inertia * 1 s
+  CHECK(std::fabs(w.body(wheel).angularVelocity - expected) / expected < 0.05);
+}
+
