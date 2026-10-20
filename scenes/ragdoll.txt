@@ -1,0 +1,29 @@
+# A ragdoll: nine rigid parts joined by limited revolute joints, dropped onto steps.
+# Limit angles are degrees relative to the pose the ragdoll starts in.
+title Ragdoll
+gravity 0 -9.81
+view -4 -1 8 9
+iterations 30
+
+box pos=2,-0.5 size=14,1 static friction=0.8 name=floor
+box pos=1,0.15 size=1.5,0.3 static friction=0.8 name=step1
+box pos=2.5,0.35 size=1.5,0.7 static friction=0.8 name=step2
+box pos=4,0.55 size=1.5,1.1 static friction=0.8 name=step3
+
+# body parts, head to toe, in a slight tilt so it tumbles
+circle pos=0,7.3 radius=0.28 density=1 friction=0.6 name=head
+box pos=0,6.55 size=0.55,0.9 density=1 friction=0.6 name=torso
+box pos=-0.45,6.55 size=0.22,0.7 density=0.8 friction=0.6 name=arm_l
+box pos=0.45,6.55 size=0.22,0.7 density=0.8 friction=0.6 name=arm_r
+box pos=-0.15,5.65 size=0.24,0.8 density=1 friction=0.6 name=leg_l
+box pos=0.15,5.65 size=0.24,0.8 density=1 friction=0.6 name=leg_r
+box pos=-0.15,4.85 size=0.22,0.8 density=1 friction=0.6 name=shin_l
+box pos=0.15,4.85 size=0.22,0.8 density=1 friction=0.6 name=shin_r
+
+joint revolute a=torso b=head anchor=0,7.05 limit=-35,35
+joint revolute a=torso b=arm_l anchor=-0.4,6.85 limit=-120,120
+joint revolute a=torso b=arm_r anchor=0.4,6.85 limit=-120,120
+joint revolute a=torso b=leg_l anchor=-0.15,6.1 limit=-70,70
+joint revolute a=torso b=leg_r anchor=0.15,6.1 limit=-70,70
+joint revolute a=leg_l b=shin_l anchor=-0.15,5.25 limit=-100,5
+joint revolute a=leg_r b=shin_r anchor=0.15,5.25 limit=-100,5
