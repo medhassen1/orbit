@@ -592,3 +592,31 @@ TEST(joint_spring_has_no_position_error_even_when_stretched) {
   CHECK_NEAR(w.joint(rigid).positionError(w.bodies()), 2.0, 1e-9);
 }
 
+TEST(joint_position_pass_beats_velocity_bias_on_a_whipping_chain) {
+  auto worst = [](int positionIterations) {
+    World w;
+    w.settings.allowSleeping = false;
+    w.settings.jointPositionIterations = positionIterations;
+    const int top = addStatic(w, {0, 10});
+    int prev = top;
+    Vec2 anchor{0, 10};
+    std::vector<int> joints;
+    for (int i = 0; i < 12; ++i) {
+      const int link = addBox(w, {anchor.x + 0.25, anchor.y}, 0.5, 0.12);
+      joints.push_back(w.addJoint(pin(w, JointType::Revolute, prev, link, anchor)));
+      anchor.x += 0.5;
+      prev = link;
+    }
+    double peak = 0.0;
+    for (int i = 0; i < 240; ++i) {
+      w.step();
+      for (int j : joints) peak = std::max(peak, w.joint(j).positionError(w.bodies()));
+    }
+    return peak;
+  };
+  const double bias = worst(0);
+  const double positional = worst(8);
+  CHECK(positional < bias * 0.5);
+  CHECK(positional < 0.03);
+}
+
