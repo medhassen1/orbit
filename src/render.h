@@ -11,6 +11,7 @@ struct RenderOptions {
   int width = 800;            // SVG width in pixels; height follows the view's aspect ratio
   bool showContacts = false;  // draw contact points and normals
   bool showAabbs = false;     // draw each body's bounding box
+  bool showJoints = true;     // draw joints: pins, rods, springs, rails and welds
   std::string label;          // text drawn in the top-left corner
 };
 

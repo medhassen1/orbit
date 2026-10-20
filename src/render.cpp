@@ -16,10 +16,11 @@ std::string fmt(double v) {
 
 std::string colorFor(const Body& b) {
   if (!b.isDynamic()) return "#6b7280";
-  // Golden-angle hue steps keep neighbouring ids visually distinct.
+  // Golden-angle hue steps keep neighbouring ids visually distinct. Sleeping
+  // bodies keep their hue but fade to grey so a settled pile reads at a glance.
   int hue = (b.id * 137) % 360;
   char buf[48];
-  std::snprintf(buf, sizeof buf, "hsl(%d,65%%,55%%)", hue);
+  std::snprintf(buf, sizeof buf, b.awake ? "hsl(%d,65%%,55%%)" : "hsl(%d,18%%,42%%)", hue);
   return buf;
 }
 
@@ -44,6 +45,67 @@ struct Projection {
   double y(double wy) const { return (view.hi.y - wy) * scale; }
 };
 
+
+void line(std::ostream& out, const Projection& proj, Vec2 a, Vec2 b, const char* stroke, double width, const char* dash = nullptr) {
+  out << "<line x1=\"" << fmt(proj.x(a.x)) << "\" y1=\"" << fmt(proj.y(a.y)) << "\" x2=\"" << fmt(proj.x(b.x)) << "\" y2=\""
+      << fmt(proj.y(b.y)) << "\" stroke=\"" << stroke << "\" stroke-width=\"" << fmt(width) << "\"";
+  if (dash) out << " stroke-dasharray=\"" << dash << "\"";
+  out << "/>\n";
+}
+
+// Joints are drawn on top of the bodies: pins as rings, rods and ropes as
+// lines, springs as zigzags, rails as dashed tracks and welds as small squares.
+void drawJoint(std::ostream& out, const Projection& proj, const World& world, const Joint& j) {
+  const std::vector<Body>& bodies = world.bodies();
+  const Vec2 pa = j.anchorA(bodies);
+  const Vec2 pb = j.anchorB(bodies);
+  const char* const kInk = "#fde68a";
+  switch (j.type()) {
+    case JointType::Distance: {
+      if (j.def().frequency > 0.0) {
+        const Vec2 d = pb - pa;
+        const double len = length(d);
+        const Vec2 dir = len > kEpsilon ? d / len : Vec2(1, 0);
+        const Vec2 side = perp(dir);
+        const int teeth = 8;
+        Vec2 prev = pa;
+        for (int i = 1; i <= teeth * 2; ++i) {
+          const double t = static_cast<double>(i) / (teeth * 2);
+          Vec2 p = pa + d * t;
+          if (i < teeth * 2) p += side * ((i % 2 == 0 ? -1.0 : 1.0) * 0.12);
+          line(out, proj, prev, p, kInk, 1.5);
+          prev = p;
+        }
+      } else if (j.def().rope) {
+        line(out, proj, pa, pb, "#d6b88a", 2.0, length(pb - pa) < j.def().length - 0.01 ? "4 3" : nullptr);
+      } else {
+        line(out, proj, pa, pb, kInk, 2.0);
+      }
+      break;
+    }
+    case JointType::Revolute: {
+      out << "<circle cx=\"" << fmt(proj.x(pa.x)) << "\" cy=\"" << fmt(proj.y(pa.y)) << "\" r=\"4\" fill=\"#0f172a\" stroke=\"" << kInk
+          << "\" stroke-width=\"1.5\"/>\n";
+      break;
+    }
+    case JointType::Weld: {
+      out << "<rect x=\"" << fmt(proj.x(pa.x) - 3.5) << "\" y=\"" << fmt(proj.y(pa.y) - 3.5)
+          << "\" width=\"7\" height=\"7\" fill=\"" << kInk << "\" stroke=\"#0f172a\"/>\n";
+      break;
+    }
+    case JointType::Prismatic: {
+      const Vec2 ax = j.axis(bodies);
+      const double lo = j.def().enableLimit ? j.def().lower : -1.0;
+      const double hi = j.def().enableLimit ? j.def().upper : 1.0;
+      const Vec2 origin = pa;
+      line(out, proj, origin + ax * lo, origin + ax * hi, kInk, 1.0, "5 4");
+      out << "<rect x=\"" << fmt(proj.x(pb.x) - 3.5) << "\" y=\"" << fmt(proj.y(pb.y) - 3.5)
+          << "\" width=\"7\" height=\"7\" fill=\"none\" stroke=\"" << kInk << "\" stroke-width=\"1.5\"/>\n";
+      break;
+    }
+  }
+}
+
 }  // namespace
 
 AABB fitView(const World& world, double margin) {
@@ -65,7 +127,10 @@ std::string renderSvg(const World& world, const AABB& view, const RenderOptions&
   out << "<rect width=\"100%\" height=\"100%\" fill=\"#0f172a\"/>\n";
 
   for (const Body& b : world.bodies()) {
-    const std::string color = colorFor(b);
+    const bool sensor = b.sensor;
+    const std::string color = sensor ? "#38bdf8" : colorFor(b);
+    const std::string style = sensor ? "fill-opacity=\"0.12\" stroke=\"#38bdf8\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\""
+                                     : "stroke=\"#0f172a\" stroke-width=\"1\"";
     if (options.showAabbs) {
       AABB a = b.aabb();
       out << "<rect x=\"" << fmt(proj.x(a.lo.x)) << "\" y=\"" << fmt(proj.y(a.hi.y)) << "\" width=\""
@@ -75,10 +140,10 @@ std::string renderSvg(const World& world, const AABB& view, const RenderOptions&
     if (b.shape.type() == ShapeType::Circle) {
       const double r = b.shape.radius();
       out << "<circle cx=\"" << fmt(proj.x(b.position.x)) << "\" cy=\"" << fmt(proj.y(b.position.y)) << "\" r=\""
-          << fmt(r * proj.scale) << "\" fill=\"" << color << "\" stroke=\"#0f172a\" stroke-width=\"1\"/>\n";
+          << fmt(r * proj.scale) << "\" fill=\"" << color << "\" " << style << "/>\n";
       // A spoke shows the rotation.
       const Vec2 tip = b.position + b.rot.apply({r, 0});
-      out << "<line x1=\"" << fmt(proj.x(b.position.x)) << "\" y1=\"" << fmt(proj.y(b.position.y)) << "\" x2=\""
+      if (!sensor) out << "<line x1=\"" << fmt(proj.x(b.position.x)) << "\" y1=\"" << fmt(proj.y(b.position.y)) << "\" x2=\""
           << fmt(proj.x(tip.x)) << "\" y2=\"" << fmt(proj.y(tip.y)) << "\" stroke=\"#0f172a\" stroke-width=\"1.5\"/>\n";
     } else {
       out << "<polygon points=\"";
@@ -90,8 +155,12 @@ std::string renderSvg(const World& world, const AABB& view, const RenderOptions&
         out << fmt(proj.x(p.x)) << ',' << fmt(proj.y(p.y));
         first = false;
       }
-      out << "\" fill=\"" << color << "\" stroke=\"#0f172a\" stroke-width=\"1\"/>\n";
+      out << "\" fill=\"" << color << "\" " << style << "/>\n";
     }
+  }
+
+  if (options.showJoints) {
+    for (const Joint& j : world.joints()) drawJoint(out, proj, world, j);
   }
 
   if (options.showContacts) {
