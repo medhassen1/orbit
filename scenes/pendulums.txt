@@ -1,16 +1,17 @@
-# Three pendulums of the same length: a pinned ball, a rigid rod and a pinned box.
-# With the same length they swing together; the period is about 2.84 s for L = 2.
+# Three pendulums: a pinned ball and a rigid-rod ball swing with the same period
+# (about 2.85 s for L = 2), while the swinging bar, whose mass is spread along its
+# length, is quicker (about 2.32 s).
 title Pendulums
 gravity 0 -9.81
 view -4 -1 4 6
 sleeping off
 
 box pos=-2.5,5 size=0.3,0.3 static name=hook_a
-circle pos=-2.5,3 radius=0.25 name=ball_a
+circle pos=-2,3 radius=0.25 name=ball_a
 box pos=0,5 size=0.3,0.3 static name=hook_b
 circle pos=0.5,3 radius=0.25 name=ball_b
 box pos=2.5,5 size=0.3,0.3 static name=hook_c
-box pos=2.5,4 size=0.2,2 name=rod_c
+box pos=2.7588,4.0341 size=0.2,2 angle=15 name=rod_c
 
 joint revolute a=hook_a b=ball_a anchor=-2.5,5
 joint distance a=hook_b b=ball_b anchor_a=0,5 anchor_b=0.5,3
