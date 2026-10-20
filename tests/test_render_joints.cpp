@@ -120,4 +120,3 @@ TEST(render_sensors_are_dashed_outlines_without_a_spoke) {
   CHECK(countOf(svg, "stroke-dasharray=\"6 4\"") == 1);
   CHECK(countOf(svg, "<line") == 0);
 }
-
