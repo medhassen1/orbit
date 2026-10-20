@@ -18,6 +18,9 @@ Body Body::create(const Shape& shape, const BodyDef& def) {
   b.linearDamping = def.linearDamping;
   b.angularDamping = def.angularDamping;
   b.isStatic = def.isStatic;
+  b.filter = def.filter;
+  b.sensor = def.sensor;
+  b.allowSleep = def.allowSleep;
   b.computeMass();
   if (b.isStatic) {
     b.velocity = {0, 0};

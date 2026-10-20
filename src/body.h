@@ -3,6 +3,7 @@
 #include <string>
 
 #include "aabb.h"
+#include "filter.h"
 #include "rot.h"
 #include "shape.h"
 #include "transform.h"
@@ -22,6 +23,9 @@ struct BodyDef {
   double linearDamping = 0.0;   // 1/s, fraction of velocity lost per second
   double angularDamping = 0.0;  // 1/s
   bool isStatic = false;
+  CollisionFilter filter;
+  bool sensor = false;      // reports overlaps but never pushes anything
+  bool allowSleep = true;
   std::string name;
 };
 
@@ -49,6 +53,17 @@ struct Body {
   double linearDamping = 0.0;
   double angularDamping = 0.0;
   bool isStatic = false;
+
+  CollisionFilter filter;
+  // A sensor detects overlaps (see World::events) without colliding.
+  bool sensor = false;
+
+  // Sleeping: an awake body that stays slow long enough is put to sleep with
+  // its whole island, and skipped by the simulation until something touches it.
+  bool allowSleep = true;
+  bool awake = true;
+  double sleepTime = 0.0;  // seconds spent below the sleep tolerances
+  int sleepGroup = -1;     // bodies that fell asleep together share a group id
 
   static Body create(const Shape& shape, const BodyDef& def);
 
