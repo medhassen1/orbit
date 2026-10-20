@@ -462,3 +462,28 @@ TEST(joint_type_names_are_stable) {
   CHECK(std::string(jointTypeName(JointType::Weld)) == "weld");
 }
 
+TEST(joint_load_hanging_from_two_rods_shares_the_weight) {
+  World w;
+  w.settings.allowSleeping = false;
+  const int left = addStatic(w, {-1, 5});
+  const int right = addStatic(w, {1, 5});
+  const int load = addBox(w, {0, 4}, 0.4, 0.4, 2.0);
+  JointDef l = pin(w, JointType::Distance, left, load, {-1, 5});
+  l.localAnchorB = {0, 0};
+  l.length = distance(Vec2(-1, 5), w.body(load).position);
+  JointDef r = pin(w, JointType::Distance, right, load, {1, 5});
+  r.localAnchorB = {0, 0};
+  r.length = l.length;
+  const int jl = w.addJoint(l);
+  const int jr = w.addJoint(r);
+  for (int i = 0; i < 240; ++i) w.step();
+  // Symmetry: each rod carries the same tension, and together they carry the weight.
+  const double il = w.joint(jl).reactionImpulse();
+  const double ir = w.joint(jr).reactionImpulse();
+  CHECK_NEAR(il, ir, 0.05 * il);
+  const double sinTheta = 1.0 / l.length;  // rods meet the vertical load at this slope
+  const double weightImpulse = w.body(load).mass * 9.81 * w.settings.dt;
+  CHECK_NEAR((il + ir) * sinTheta, weightImpulse, weightImpulse * 0.05);
+  CHECK(distance(w.body(load).position, Vec2(0, 4)) < 0.02);
+}
+
