@@ -347,13 +347,13 @@ TEST(joint_chain_hangs_without_stretching) {
     for (int j : joints) worst = std::max(worst, w.joint(j).positionError(w.bodies()));
     return worst;
   };
-  // Released flat, the chain whips down: a few centimetres of drift is the price of 20 iterations.
+  // Released flat, the chain whips down; the position pass keeps every joint within a few centimetres.
   double worst = 0.0;
   for (int i = 0; i < 240; ++i) {
     w.step();
     worst = std::max(worst, worstError());
   }
-  CHECK(worst < 0.12);
+  CHECK(worst < 0.04);
   // Once the swinging has died down every link sits on its anchor again.
   for (int i = 0; i < 60 * 20; ++i) w.step();
   CHECK(worstError() < 0.01);
@@ -529,7 +529,7 @@ TEST(joint_long_chain_stays_finite_and_attached) {
     for (int j : joints) worst = std::max(worst, w.joint(j).positionError(w.bodies()));
   }
   CHECK(std::isfinite(w.body(prev).position.x) && std::isfinite(w.body(prev).position.y));
-  CHECK(worst < 0.5);
+  CHECK(worst < 0.1);
   CHECK(w.body(prev).position.y < 30.0);  // it fell, it did not fly away
 }
 

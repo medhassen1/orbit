@@ -222,7 +222,7 @@ TEST(scene_rope_bridge_sags_and_holds_its_weight) {
     s.world.step();
     worst = std::max(worst, worstJointError(s.world));
   }
-  CHECK(worst < 0.12);
+  CHECK(worst < 0.04);
   CHECK(s.world.body(weight).position.y < start - 1.0);   // it landed and pushed the bridge down
   CHECK(s.world.body(weight).position.y > -3.0);          // but the bridge held it
 }
@@ -233,7 +233,7 @@ TEST(scene_car_drives_up_the_ramp_and_stops_at_the_wall) {
   CHECK(s.world.body(chassis).position.x > 20.0);
   CHECK(s.world.body(chassis).position.y > 1.0);   // up on the ramp, not flipped under it
   CHECK(std::fabs(s.world.body(chassis).angle) < 0.5);
-  CHECK(worstJointError(s.world) < 0.02);
+  CHECK(worstJointError(s.world) < 0.005);
 }
 
 TEST(scene_ragdoll_stays_in_one_piece) {
@@ -243,7 +243,7 @@ TEST(scene_ragdoll_stays_in_one_piece) {
     s.world.step();
     worst = std::max(worst, worstJointError(s.world));
   }
-  CHECK(worst < 0.06);
+  CHECK(worst < 0.01);
   const int head = bodyNamed(s.world, "head");
   const int torso = bodyNamed(s.world, "torso");
   CHECK(distance(s.world.body(head).position, s.world.body(torso).position) < 1.0);
