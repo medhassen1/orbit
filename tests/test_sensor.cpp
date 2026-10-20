@@ -157,4 +157,3 @@ TEST(filter_negative_group_makes_overlapping_bodies_pass_through) {
   w.step();
   CHECK(w.manifolds().empty());
 }
-
