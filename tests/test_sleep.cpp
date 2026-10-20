@@ -100,3 +100,48 @@ TEST(sleep_wakes_when_another_body_lands_on_it) {
   CHECK(w.body(ball).position.y > 0.9);  // and it rests on top instead of falling through
 }
 
+TEST(sleep_contact_wakes_the_whole_sleeping_island) {
+  World w;
+  addGround(w);
+  const int a = addBox(w, {0, 0.5});
+  const int b = addBox(w, {0, 1.5});
+  run(w, 200);
+  CHECK(w.isAsleep(a) && w.isAsleep(b));
+  const int ball = addBall(w, {0, 6}, 0.3);
+  bool woke = false;
+  for (int i = 0; i < 90; ++i) {
+    w.step();
+    if (!w.isAsleep(a) && !w.isAsleep(b)) woke = true;
+    if (!w.isAsleep(a)) CHECK(!w.isAsleep(b));  // never one without the other
+  }
+  CHECK(woke);
+  (void)ball;
+}
+
+TEST(sleep_force_wakes_a_sleeping_body) {
+  World w;
+  addGround(w);
+  const int box = addBox(w, {0, 0.5});
+  run(w, 150);
+  CHECK(w.isAsleep(box));
+  w.body(box).applyForce({500, 0});
+  w.step();
+  CHECK(!w.isAsleep(box));
+  run(w, 10);
+  CHECK(w.body(box).position.x > 0.0);
+}
+
+TEST(sleep_manual_wake_and_sleep) {
+  World w;
+  addGround(w);
+  const int a = addBox(w, {0, 0.5});
+  const int b = addBox(w, {5, 0.5});
+  run(w, 150);
+  CHECK(w.sleepingCount() == 2);
+  w.wake(a);
+  CHECK(!w.isAsleep(a) && w.isAsleep(b));  // islands wake independently
+  w.sleep(a);
+  CHECK(w.isAsleep(a));
+  CHECK(w.body(a).velocity == Vec2(0, 0));
+}
+
