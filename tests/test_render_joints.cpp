@@ -79,3 +79,24 @@ TEST(render_slack_rope_is_dashed_taut_rope_is_not) {
   CHECK(countOf(taut.svg(), "stroke-dasharray=\"4 3\"") == 0);
 }
 
+TEST(render_weld_and_prismatic_markers) {
+  Rig weld;
+  weld.w.addJoint(weld.def(JointType::Weld));
+  CHECK(countOf(weld.svg(), "width=\"7\" height=\"7\"") == 1);
+  Rig rail;
+  JointDef d = rail.def(JointType::Prismatic);
+  d.enableLimit = true;
+  d.lower = -1.0;
+  d.upper = 1.0;
+  rail.w.addJoint(d);
+  const std::string svg = rail.svg();
+  CHECK(countOf(svg, "stroke-dasharray=\"5 4\"") == 1);
+  CHECK(countOf(svg, "width=\"7\" height=\"7\"") == 1);
+}
+
+TEST(render_joints_can_be_hidden) {
+  Rig r;
+  r.w.addJoint(r.def(JointType::Revolute));
+  CHECK(countOf(r.svg(false), "r=\"4\"") == 0);
+}
+
