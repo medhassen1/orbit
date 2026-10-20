@@ -87,10 +87,21 @@ re-applies the previous step's accumulated impulses (warm starting).
 * **Prismatic.** A 2x2 block holds the body on the axis (perpendicular offset
   and relative angle); motor and limits act along the axis.
 
-Position error is removed through the velocity bias (`jointBaumgarte`, capped by
-`jointMaxPush`), never by moving bodies. Under heavy loads this leaves a few
-centimetres of transient drift (a ten-link chain whipped down from horizontal
-drifts about 8 cm) which closes again once the motion dies down.
+**Position correction.** The velocity rows aim for zero relative velocity and
+nothing more. Afterwards, `World::correctJointPositions()` runs up to
+`jointPositionIterations` (default 8) non-linear Gauss-Seidel passes: each joint
+recomputes its error from the current poses and moves the bodies directly,
+split by inverse mass and inertia, by at most 0.2 m or 0.1 rad per pass. The
+passes stop early once every joint is within `jointLinearSlop`. Velocities are
+untouched, so the correction injects no energy; the old behaviour (a Baumgarte
+bias on the velocity rows, `jointBaumgarte`, capped by `jointMaxPush`) is used
+when `jointPositionIterations` is 0. Springs are skipped, ropes only act when
+stretched, and limits are aimed 2 mm inside their range.
+
+Measured on the shipped scenes the peak joint error fell from 6.8 cm to 1.6 cm
+(rope bridge), 1.2 cm to 1.1 mm (ragdoll) and 3.1 mm to 0.2 mm (car) against the
+velocity bias alone; a twelve-link chain whipped down from horizontal stays
+within 3 cm, and a sixty-link chain within 10 cm.
 
 Bodies joined by a joint do not collide with each other unless the joint is
 created with `collideConnected`.
@@ -140,9 +151,9 @@ change floating point results; do not compare checksums across builds.
   When several balls touch at once (a tight Newton's cradle) the iterated
   answer is not energy conserving and can gain energy. Spaced balls, where
   each impact is a two-body collision, conserve energy exactly.
-* Joint drift is corrected through a velocity bias, not by moving bodies, so
-  long heavy chains stretch a little while they swing (see Joints). A
-  position-correction pass is planned alongside the block solver (day 3).
+* Very long, heavy chains still stretch a little while they whip (see Joints):
+  eight position passes do not fully converge on a sixty-link chain. Raising
+  `joint_iterations` or `iterations` trades speed for accuracy.
 * Joint limits are measured in unwrapped body angles, so a revolute limit
   cannot span more than one turn.
 * Island building treats every contact between dynamic bodies as a connection,
