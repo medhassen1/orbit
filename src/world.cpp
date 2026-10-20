@@ -315,7 +315,6 @@ int findRoot(std::vector<int>& parent, int i) {
 // puts an island to sleep once every body in it has been resting long enough.
 // Static bodies never join islands: they would glue the whole world together.
 void World::updateSleeping() {
-  if (!settings.allowSleeping) return;
   const std::size_t n = bodies_.size();
   std::vector<int> parent(n);
   for (std::size_t i = 0; i < n; ++i) parent[i] = static_cast<int>(i);
@@ -325,6 +324,19 @@ void World::updateSleeping() {
   };
   for (const Manifold& m : manifolds_) unite(m.a, m.b);
   for (const Joint& j : joints_) unite(j.def().a, j.def().b);
+
+  stats_.awake = 0;
+  stats_.islands = 0;
+  {
+    std::set<int> roots;
+    for (const Body& b : bodies_) {
+      if (!b.isDynamic() || !b.awake) continue;
+      ++stats_.awake;
+      roots.insert(findRoot(parent, b.id));
+    }
+    stats_.islands = static_cast<int>(roots.size());
+  }
+  if (!settings.allowSleeping) return;
 
   const double linSq = settings.sleepLinearTolerance * settings.sleepLinearTolerance;
   std::vector<double> islandRest(n, std::numeric_limits<double>::max());

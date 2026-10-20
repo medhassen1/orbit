@@ -56,6 +56,8 @@ struct StepStats {
   int pairs = 0;     // broadphase candidates
   int manifolds = 0; // overlapping pairs
   int contacts = 0;  // contact points
+  int awake = 0;     // dynamic bodies simulated this step
+  int islands = 0;   // groups of awake bodies connected by contacts or joints
 };
 
 class World {
