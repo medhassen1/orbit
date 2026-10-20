@@ -17,15 +17,16 @@
 
 ### Added in day 2
 - Joints solved with the contact loop: distance (rigid, spring, rope), revolute, prismatic and weld, with limits, motors, warm starting and soft-constraint springs.
+- A non-linear Gauss-Seidel position pass for joints (`joint_iterations`, default 8): peak joint error fell 4x to 10x on the shipped scenes and energy is no longer injected by the correction.
 - Sleeping: union-find islands over contacts and joints, rest timers, collective sleeping and waking, per-body opt-out, awake and island counts in `StepStats`.
 - Collision filters (categories, masks, groups) and sensors with a begin/end event log and callback.
 - Scene directives `joint`, `sleeping` and the `sensor`, `category`, `mask`, `group`, `nosleep` options, with line-numbered errors.
 - Seven scenes (pendulums, rope bridge, car, ragdoll, gate, pile, slider), a bridge generator and a gallery script.
 - Renderer: joint glyphs, grey sleeping bodies, dashed sensors; CLI `--events`, `--no-joints`, sleeper and joint statistics; `awake` CSV column.
-- 92 new tests (108 to 200), including pendulum periods and spring frequency against theory, joint drift bounds and sleeping correctness.
+- 102 new tests (108 to 210), including pendulum periods and spring frequency against theory, joint drift bounds and sleeping correctness.
 
 ### Known limitations
 - Stacks taller than about five boxes topple (block solver planned).
 - Fast bodies can overlap before first contact (continuous detection planned).
-- Heavily loaded joint chains drift a few centimetres while swinging; the error is corrected through a velocity bias and closes once the motion settles.
+- Very long heavy chains (sixty links) still stretch up to about 10 cm while whipping; more `joint_iterations` reduces it.
 - Revolute limits are measured in unwrapped angles and cannot span more than one turn.
