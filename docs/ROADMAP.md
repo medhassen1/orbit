@@ -15,9 +15,14 @@
 - [x] Damping, HTML player, gallery, CI workflow
 
 ## Day 2 - Joints and sleeping
-- [ ] Distance, revolute and weld joints
-- [ ] Island building and body sleeping
-- [ ] Joint limits and motors
+- [x] Distance, revolute and weld joints
+- [x] Prismatic joints, springs (soft distance joints) and one-sided ropes
+- [x] Island building and body sleeping, with wake on contact, force and `World::wake`
+- [x] Joint limits and motors
+- [x] Collision filtering (categories, masks, groups) and sensors with begin/end events
+- [x] Scene format: `joint`, `sleeping`, `sensor`, `category`, `mask`, `group`, `nosleep`
+- [x] SVG joints, grey sleepers and dashed sensors; `--events`, `--no-joints`, an `awake` CSV column
+- [x] Scenes: pendulums, rope bridge, car, ragdoll, gate, pile, slider
 
 ## Day 3 - Solver quality
 - [ ] Continuous collision detection for fast bodies
