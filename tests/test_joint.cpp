@@ -508,3 +508,43 @@ TEST(joint_hanging_chain_falls_asleep_and_wakes_when_poked) {
   for (int id : links) CHECK(!w.isAsleep(id));  // the whole chain woke with its tip
 }
 
+TEST(joint_long_chain_stays_finite_and_attached) {
+  World w;
+  w.settings.allowSleeping = false;
+  w.settings.iterations = 30;
+  const int top = addStatic(w, {0, 30});
+  int prev = top;
+  Vec2 anchor{0, 30};
+  std::vector<int> joints;
+  for (int i = 0; i < 60; ++i) {
+    const int link = addBox(w, {anchor.x + 0.2, anchor.y}, 0.4, 0.1);
+    w.body(link).linearDamping = 0.5;
+    joints.push_back(w.addJoint(pin(w, JointType::Revolute, prev, link, anchor)));
+    anchor.x += 0.4;
+    prev = link;
+  }
+  double worst = 0.0;
+  for (int i = 0; i < 300; ++i) {
+    w.step();
+    for (int j : joints) worst = std::max(worst, w.joint(j).positionError(w.bodies()));
+  }
+  CHECK(std::isfinite(w.body(prev).position.x) && std::isfinite(w.body(prev).position.y));
+  CHECK(worst < 0.5);
+  CHECK(w.body(prev).position.y < 30.0);  // it fell, it did not fly away
+}
+
+TEST(joint_motor_driven_wheel_never_sleeps) {
+  World w;
+  w.settings.gravity = {0, 0};
+  const int hub = addStatic(w, {0, 0});
+  const int wheel = addBall(w, {0, 0}, 0.5);
+  JointDef d = pin(w, JointType::Revolute, hub, wheel, {0, 0});
+  d.enableMotor = true;
+  d.motorSpeed = 3.0;
+  d.maxMotor = 100.0;
+  w.addJoint(d);
+  for (int i = 0; i < 300; ++i) w.step();
+  CHECK(!w.isAsleep(wheel));
+  CHECK_NEAR(w.body(wheel).angularVelocity, 3.0, 0.05);
+}
+
