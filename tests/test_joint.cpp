@@ -548,3 +548,29 @@ TEST(joint_motor_driven_wheel_never_sleeps) {
   CHECK_NEAR(w.body(wheel).angularVelocity, 3.0, 0.05);
 }
 
+TEST(joint_warm_starting_does_not_make_a_chain_worse) {
+  auto drift = [](bool warm) {
+    World w;
+    w.settings.warmStarting = warm;
+    w.settings.allowSleeping = false;
+    w.settings.iterations = 10;
+    const int top = addStatic(w, {0, 10});
+    int prev = top;
+    Vec2 anchor{0, 10};
+    std::vector<int> joints;
+    for (int i = 0; i < 10; ++i) {
+      const int link = addBox(w, {anchor.x + 0.25, anchor.y}, 0.5, 0.12);
+      joints.push_back(w.addJoint(pin(w, JointType::Revolute, prev, link, anchor)));
+      anchor.x += 0.5;
+      prev = link;
+    }
+    double sum = 0.0;
+    for (int i = 0; i < 180; ++i) {
+      w.step();
+      for (int j : joints) sum += w.joint(j).positionError(w.bodies());
+    }
+    return sum;
+  };
+  CHECK(drift(true) <= drift(false) * 1.05);
+}
+
