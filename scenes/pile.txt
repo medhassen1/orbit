@@ -1,0 +1,14 @@
+# A heap of crates and balls that settles and falls asleep. Sleeping bodies are drawn grey;
+# run with --stats to see how many are asleep. A late ball wakes the part of the pile it touches.
+title Pile
+gravity 0 -9.81
+view -7 -1 7 9
+
+box pos=0,-0.5 size=16,1 static friction=0.8 name=floor
+box pos=-7.5,4 size=1,10 static name=wall_l
+box pos=7.5,4 size=1,10 static name=wall_r
+
+box pos=-2.4,0.5 size=0.8,0.8 friction=0.7 repeat=7,0.82,0 name=base
+box pos=-1.9,1.35 size=0.8,0.8 friction=0.7 repeat=5,0.82,0 name=mid
+box pos=-1.4,2.2 size=0.8,0.8 friction=0.7 repeat=3,0.82,0 name=top
+circle pos=-4.6,0.4 radius=0.4 friction=0.5 repeat=2,0.9,0 name=marble
