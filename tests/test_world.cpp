@@ -311,3 +311,30 @@ TEST(world_off_centre_impact_conserves_angular_momentum) {
   CHECK_NEAR(w.momentum().x, p0.x, std::fabs(p0.x) * 0.02);
   CHECK(std::fabs(w.body(boxId).angularVelocity) > 0.1);  // the glancing blow spun the box
 }
+
+TEST(world_assigns_sequential_ids_and_looks_bodies_up) {
+  World w;
+  int a = addBall(w, 0, 0);
+  int b = addBall(w, 5, 5);
+  CHECK_EQ(a, 0);
+  CHECK_EQ(b, 1);
+  CHECK_EQ(w.body(b).id, 1);
+  CHECK_EQ(static_cast<int>(w.bodies().size()), 2);
+  const World& cw = w;
+  CHECK_NEAR(cw.body(b).position.x, 5.0, 0);
+}
+
+TEST(world_without_warm_starting_still_holds_a_short_stack) {
+  World w;
+  w.settings.warmStarting = false;
+  addGround(w);
+  std::vector<int> ids;
+  for (int i = 0; i < 3; ++i) {
+    BodyDef d;
+    d.position = {0, 0.5 + i};
+    ids.push_back(w.addBody(Shape::box(1, 1), d));
+  }
+  for (int i = 0; i < 600; ++i) w.step();
+  CHECK_NEAR(w.body(ids[2]).position.y, 2.5, 0.1);
+  CHECK(w.kineticEnergy() < 0.05);
+}
