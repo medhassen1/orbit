@@ -1,0 +1,19 @@
+# Prismatic joints: a cart driven along a limited rail by a motor, and a piston-like block
+# on a vertical rail held up by a spring. The cart stops against its end limit.
+title Slider
+gravity 0 -9.81
+view -6 -1 10 8
+
+box pos=2,-0.5 size=20,1 static name=floor
+box pos=0,1.5 size=0.3,0.3 static name=rail_anchor
+box pos=0,1.5 size=0.9,0.5 density=2 friction=0.3 name=cart
+
+# rail runs along x from -3 to +5 (metres from the anchor), motor pushes right
+joint prismatic a=rail_anchor b=cart anchor=0,1.5 axis=1,0 limit=-3,5 motor=2.5,200
+
+box pos=7,5 size=0.3,0.3 static name=top_anchor
+box pos=7,3 size=0.8,0.8 density=2 name=piston
+joint prismatic a=top_anchor b=piston anchor=7,5 axis=0,-1 limit=-1.5,3.5
+# a spring from the top anchor to the piston: it bounces, then hangs where spring and gravity
+# balance (about 0.23 m above its start). Limits are measured from the starting pose, along the axis.
+joint distance a=top_anchor b=piston anchor_a=7,5 anchor_b=7,3 length=1.6 frequency=1.2 damping=0.1
