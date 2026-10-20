@@ -270,3 +270,27 @@ TEST(scene_gate_stops_gold_lets_silver_through_and_counts_it) {
   CHECK(begins == 3 && ends == 3);
 }
 
+TEST(scene_pile_falls_asleep_completely) {
+  Scene s = run("pile", 500);
+  int dynamic = 0;
+  for (const Body& b : s.world.bodies()) dynamic += b.isDynamic() ? 1 : 0;
+  CHECK(dynamic == 17);
+  CHECK(s.world.sleepingCount() == dynamic);
+  CHECK(s.world.kineticEnergy() == 0.0);
+}
+
+TEST(scene_slider_cart_stops_at_its_limit_and_piston_finds_balance) {
+  Scene s = run("slider", 900);
+  CHECK_NEAR(s.world.body(bodyNamed(s.world, "cart")).position.x, 5.0, 0.05);
+  // Spring k = m w^2 with f = 1.2 Hz; hangs 1.6 + g/w^2 below the anchor at y = 5.
+  const double w = 2.0 * kPi * 1.2;
+  const double expected = 5.0 - (1.6 + 9.81 / (w * w));
+  CHECK_NEAR(s.world.body(bodyNamed(s.world, "piston")).position.y, expected, 0.03);
+}
+
+TEST(scene_joint_scenes_are_deterministic) {
+  for (const char* name : {"ragdoll", "rope", "car"}) {
+    CHECK(run(name, 200).world.checksum() == run(name, 200).world.checksum());
+  }
+}
+
