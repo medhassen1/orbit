@@ -1,0 +1,20 @@
+# Collision filtering and sensors. Gold balls (category 2) are stopped by the gate,
+# silver balls (category 1) pass through it. A sensor strip over the funnel counts
+# everything that passes (sensors obey filters too, so silver balls list category 16 in
+# their mask); run with --events to see the begin and end of each overlap.
+title Gate
+gravity 0 -9.81
+view -6 -1 6 10
+sleeping off
+
+box pos=0,-0.5 size=14,1 static name=floor category=4
+box pos=-5.5,4 size=1,10 static name=wall_l category=4
+box pos=5.5,4 size=1,10 static name=wall_r category=4
+# the gate: only category 2 bodies collide with it
+box pos=0,4 size=8,0.3 static name=gate category=8 mask=2
+
+circle pos=-2,8.5 radius=0.4 name=gold category=2 mask=0xFFFF restitution=0.1 repeat=3,1.4,0
+circle pos=-1.3,6.5 radius=0.3 name=silver category=1 mask=0x14 restitution=0.1 repeat=3,1.4,0
+
+# a sensor strip above the floor: reports anything that falls through it
+box pos=0,1.5 size=10,0.8 static sensor name=counter category=16
