@@ -293,4 +293,3 @@ TEST(scene_joint_scenes_are_deterministic) {
     CHECK(run(name, 200).world.checksum() == run(name, 200).world.checksum());
   }
 }
-
