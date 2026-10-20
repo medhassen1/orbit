@@ -7,8 +7,10 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <vector>
 #include <algorithm>
 
+#include "html.h"
 #include "render.h"
 #include "scene.h"
 #include "trace.h"
@@ -25,6 +27,11 @@ const char* usageText() {
          "  --out DIR       write SVG frames to DIR (frame_00000.svg, ...)\n"
          "  --every N       write a frame every N steps (default 1)\n"
          "  --width PX      SVG width in pixels (default 800)\n"
+         "  --html FILE     write a self-contained HTML player containing every frame\n"
+         "  --fps N         HTML playback speed (default 30)\n"
+         "  --cols N        ASCII preview width (default 72)\n"
+         "  --rows N        ASCII preview height (default 24)\n"
+         "  --aabbs         draw bounding boxes in SVG frames\n"
          "  --csv FILE      write a CSV trace of every body at every frame step\n"
          "  --contacts      draw contact points in SVG frames\n"
          "  --ascii         print the final state as text art\n"
@@ -70,12 +77,19 @@ bool parseArgs(int argc, const char* const* argv, CliOptions& out, std::string& 
       out.checksum = true;
     } else if (a == "--stats") {
       out.stats = true;
-    } else if (a == "--steps" || a == "--every" || a == "--width") {
+    } else if (a == "--aabbs") {
+      out.aabbs = true;
+    } else if (a == "--steps" || a == "--every" || a == "--width" || a == "--cols" || a == "--rows" || a == "--fps") {
       const char* v = value(a.c_str());
       if (!v) return false;
-      int& target = a == "--steps" ? out.steps : (a == "--every" ? out.every : out.width);
+      int& target = a == "--steps" ? out.steps
+                    : a == "--every" ? out.every
+                    : a == "--width" ? out.width
+                    : a == "--cols"  ? out.cols
+                    : a == "--rows"  ? out.rows
+                                     : out.fps;
       int lo = a == "--steps" ? 0 : (a == "--width" ? 64 : 1);
-      int hi = a == "--width" ? 8192 : 10000000;
+      int hi = a == "--width" ? 8192 : (a == "--cols" || a == "--rows" ? 400 : (a == "--fps" ? 240 : 10000000));
       if (!parseInt(v, lo, hi, target)) {
         error = a + " expects an integer between " + std::to_string(lo) + " and " + std::to_string(hi);
         return false;
@@ -89,6 +103,10 @@ bool parseArgs(int argc, const char* const* argv, CliOptions& out, std::string& 
         error = "--dt expects a number in (0, 0.1]";
         return false;
       }
+    } else if (a == "--html") {
+      const char* v = value("--html");
+      if (!v) return false;
+      out.htmlPath = v;
     } else if (a == "--out") {
       const char* v = value("--out");
       if (!v) return false;
@@ -167,16 +185,23 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   RenderOptions ro;
   ro.width = o.width;
   ro.showContacts = o.contacts;
+  ro.showAabbs = o.aabbs;
+  std::vector<std::string> htmlFrames;
+  const bool wantFrames = !o.outDir.empty() || !o.htmlPath.empty();
   const double e0 = world.totalEnergy();
   int frames = 0;
   long maxContacts = 0;
 
   auto emit = [&](int step) {
     if (trace) trace->sample(world);
-    if (o.outDir.empty()) return;
+    if (!wantFrames) return;
     ro.label = scene.title.empty() ? "step " + std::to_string(step) : scene.title + "  step " + std::to_string(step);
-    std::ofstream f(framePath(o.outDir, frames));
-    f << renderSvg(world, view, ro);
+    const std::string svg = renderSvg(world, view, ro);
+    if (!o.outDir.empty()) {
+      std::ofstream f(framePath(o.outDir, frames));
+      f << svg;
+    }
+    if (!o.htmlPath.empty()) htmlFrames.push_back(svg);
     ++frames;
   };
 
@@ -189,6 +214,15 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
 
   out << "simulated " << world.bodies().size() << " bodies for " << o.steps << " steps (" << world.time() << " s)\n";
   if (!o.outDir.empty()) out << "wrote " << frames << " frames to " << o.outDir << "\n";
+  if (!o.htmlPath.empty()) {
+    std::ofstream h(o.htmlPath);
+    if (!h) {
+      err << "orbit: cannot write " << o.htmlPath << "\n";
+      return 1;
+    }
+    h << renderHtmlPlayer(htmlFrames, o.fps, scene.title);
+    out << "wrote HTML player with " << frames << " frames to " << o.htmlPath << "\n";
+  }
   if (o.stats) {
     char buf[200];
     std::snprintf(buf, sizeof buf, "energy %.4f -> %.4f, kinetic %.4f, momentum (%.4f, %.4f), peak contacts %ld\n", e0,
@@ -200,7 +234,7 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
     std::snprintf(buf, sizeof buf, "checksum %016llx\n", static_cast<unsigned long long>(world.checksum()));
     out << buf;
   }
-  if (o.ascii) out << renderAscii(world, view);
+  if (o.ascii) out << renderAscii(world, view, o.cols, o.rows);
   return 0;
 }
 

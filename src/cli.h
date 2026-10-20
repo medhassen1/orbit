@@ -13,6 +13,11 @@ struct CliOptions {
   std::string csvPath;        // CSV trace file; empty = none
   double dt = 0.0;            // override timestep when > 0
   int width = 800;
+  int cols = 72;              // ASCII preview size
+  int rows = 24;
+  std::string htmlPath;       // self-contained HTML player; empty = none
+  int fps = 30;               // playback speed for the HTML player
+  bool aabbs = false;
   bool ascii = false;
   bool contacts = false;
   bool checksum = false;
