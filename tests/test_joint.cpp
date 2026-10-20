@@ -392,3 +392,19 @@ TEST(joint_warm_starting_off_still_holds) {
   }
   CHECK(worst < 0.04);
 }
+
+TEST(joint_hanging_load_is_carried_by_the_reaction_impulse) {
+  World w;
+  w.settings.allowSleeping = false;
+  const int pivot = addStatic(w, {0, 5});
+  const int bob = addBall(w, {0, 3}, 0.2);
+  JointDef d = pin(w, JointType::Distance, pivot, bob, {0, 5});
+  d.localAnchorB = {0, 0};
+  d.length = 2.0;
+  const int j = w.addJoint(d);
+  for (int i = 0; i < 120; ++i) w.step();
+  // At rest the rod must cancel gravity each step: impulse = m g dt.
+  const double expected = w.body(bob).mass * 9.81 * w.settings.dt;
+  CHECK_NEAR(w.joint(j).reactionImpulse(), expected, expected * 0.02);
+}
+
