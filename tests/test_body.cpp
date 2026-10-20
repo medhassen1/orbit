@@ -93,3 +93,16 @@ TEST(body_aabb_follows_rotation) {
   CHECK_NEAR(a.hi.x - a.lo.x, 2.0 * std::sqrt(2.0), 1e-9);
   CHECK_NEAR(b.rot.angle(), kPi / 4, 1e-12);
 }
+
+TEST(body_defaults_for_filter_sensor_and_sleep) {
+  Body b = Body::create(Shape::circle(1.0), BodyDef{});
+  CHECK(!b.sensor);
+  CHECK(b.allowSleep);
+  CHECK(b.awake);
+  CHECK(b.sleepTime == 0.0);
+  CHECK(b.sleepGroup == -1);
+  CHECK(b.filter.category == 1u);
+  CHECK(b.filter.mask == 0xFFFFFFFFu);
+  CHECK(b.filter.group == 0);
+}
+
