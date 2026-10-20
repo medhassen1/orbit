@@ -90,3 +90,37 @@ TEST(sensor_callback_fires_for_every_event) {
   CHECK(calls == 4);
 }
 
+TEST(sensor_resting_body_inside_gives_one_begin_and_no_end) {
+  World w;
+  w.settings.gravity = {0, 0};
+  addSensor(w, {0, 0}, 3, 3);
+  addBall(w, {0, 0});
+  for (int i = 0; i < 100; ++i) w.step();
+  CHECK(w.eventLog().size() == 1);
+  CHECK(w.eventLog()[0].kind == SensorEvent::Kind::Begin);
+}
+
+TEST(sensor_two_sensors_ignore_each_other) {
+  World w;
+  w.settings.gravity = {0, 0};
+  addSensor(w, {0, 0}, 1, 1);
+  BodyDef d;
+  d.sensor = true;
+  w.addBody(Shape::circle(0.5), d);
+  w.step();
+  CHECK(w.eventLog().empty());
+}
+
+TEST(sensor_still_sees_a_body_that_fell_asleep_inside_it) {
+  World w;
+  BodyDef g;
+  g.position = {0, -0.5};
+  g.isStatic = true;
+  w.addBody(Shape::box(20, 1), g);
+  addSensor(w, {0, 0.5}, 2, 0.4);
+  const int ball = addBall(w, {0, 1.5}, 0.3);
+  for (int i = 0; i < 200; ++i) w.step();
+  CHECK(w.isAsleep(ball));
+  CHECK(w.eventLog().size() == 1);  // still inside; sleeping does not end the overlap
+}
+
