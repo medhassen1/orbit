@@ -110,3 +110,105 @@ TEST(joint_revolute_keeps_anchor_together_while_swinging) {
   }
   CHECK(worst < 0.03);
 }
+
+TEST(joint_distance_rod_keeps_its_length) {
+  World w;
+  w.settings.allowSleeping = false;
+  const int pivot = addStatic(w, {0, 5});
+  const int bob = addBall(w, {1.5, 5}, 0.2);
+  JointDef d = pin(w, JointType::Distance, pivot, bob, {0, 5});
+  d.localAnchorB = {0, 0};
+  d.length = 1.5;
+  const int j = w.addJoint(d);
+  double worst = 0.0;
+  for (int i = 0; i < 480; ++i) {
+    w.step();
+    worst = std::max(worst, w.joint(j).positionError(w.bodies()));
+  }
+  CHECK(worst < 0.02);
+  // It swings like a pendulum: never rises above its release height.
+  CHECK(w.body(bob).position.y <= 5.0 + 0.05);
+}
+
+TEST(joint_rope_pulls_only_when_taut) {
+  World w;
+  w.settings.allowSleeping = false;
+  const int anchor = addStatic(w, {0, 10});
+  const int ball = addBall(w, {0, 9}, 0.2);  // 1 m below the anchor, rope is 3 m long
+  JointDef d;
+  d.type = JointType::Distance;
+  d.a = anchor;
+  d.b = ball;
+  d.length = 3.0;
+  d.rope = true;
+  const int j = w.addJoint(d);
+  // While slack the ball falls freely, so after 0.2 s it has gained g t of speed.
+  for (int i = 0; i < 12; ++i) w.step();
+  CHECK(std::fabs(w.body(ball).velocity.y - (-9.81 * 0.2)) < 0.2);
+  CHECK(w.joint(j).reactionImpulse() == 0.0);
+  // After a long fall it hangs at the rope's length and no further.
+  for (int i = 0; i < 240; ++i) w.step();
+  const double len = distance(w.body(ball).position, {0, 10});
+  CHECK(len < 3.05);
+  CHECK(len > 2.9);
+}
+
+TEST(joint_spring_oscillates_at_requested_frequency) {
+  World w;
+  w.settings.gravity = {0, 0};
+  w.settings.allowSleeping = false;
+  const int anchor = addStatic(w, {0, 0});
+  const int ball = addBall(w, {2.5, 0}, 0.2);
+  JointDef d;
+  d.type = JointType::Distance;
+  d.a = anchor;
+  d.b = ball;
+  d.length = 2.0;
+  d.frequency = 1.0;
+  d.dampingRatio = 0.0;
+  w.addJoint(d);
+  std::vector<double> stretch;
+  for (int i = 0; i < 60 * 8; ++i) {
+    w.step();
+    stretch.push_back(w.body(ball).position.x - 2.0);
+  }
+  const auto up = upwardCrossings(stretch, w.settings.dt);
+  CHECK(up.size() >= 4);
+  const double period = (up.back() - up.front()) / static_cast<double>(up.size() - 1);
+  CHECK(std::fabs(period - 1.0) < 0.06);
+}
+
+TEST(joint_damped_spring_settles_at_rest_length) {
+  World w;
+  w.settings.gravity = {0, 0};
+  w.settings.allowSleeping = false;
+  const int anchor = addStatic(w, {0, 0});
+  const int ball = addBall(w, {3.0, 0}, 0.2);
+  JointDef d;
+  d.type = JointType::Distance;
+  d.a = anchor;
+  d.b = ball;
+  d.length = 2.0;
+  d.frequency = 2.0;
+  d.dampingRatio = 1.0;
+  w.addJoint(d);
+  for (int i = 0; i < 60 * 6; ++i) w.step();
+  CHECK(std::fabs(w.body(ball).position.x - 2.0) < 0.02);
+  CHECK(std::fabs(w.body(ball).velocity.x) < 0.02);
+}
+
+TEST(joint_weld_holds_a_cantilever) {
+  World w;
+  w.settings.allowSleeping = false;
+  const int wall = addStatic(w, {0, 5}, 0.2, 1.0);
+  const int beam = addBox(w, {1.4, 5}, 2.4, 0.3);
+  JointDef d = pin(w, JointType::Weld, wall, beam, {0.2, 5});
+  const int j = w.addJoint(d);
+  double worst = 0.0;
+  for (int i = 0; i < 600; ++i) {
+    w.step();
+    worst = std::max(worst, w.joint(j).positionError(w.bodies()));
+  }
+  CHECK(worst < 0.05);
+  CHECK(std::fabs(w.body(beam).angle) < 0.05);
+}
