@@ -445,3 +445,20 @@ TEST(joint_zero_axis_falls_back_to_x) {
   CHECK(w.joint(j).def().localAxisA == Vec2(1, 0));
 }
 
+TEST(joint_between_two_static_bodies_is_inert) {
+  World w;
+  const int a = addStatic(w, {0, 0});
+  const int b = addStatic(w, {2, 0});
+  w.addJoint(pin(w, JointType::Weld, a, b, {1, 0}));
+  for (int i = 0; i < 10; ++i) w.step();
+  CHECK(!w.joint(0).active());
+  CHECK(w.body(a).position == Vec2(0, 0) && w.body(b).position == Vec2(2, 0));
+}
+
+TEST(joint_type_names_are_stable) {
+  CHECK(std::string(jointTypeName(JointType::Distance)) == "distance");
+  CHECK(std::string(jointTypeName(JointType::Revolute)) == "revolute");
+  CHECK(std::string(jointTypeName(JointType::Prismatic)) == "prismatic");
+  CHECK(std::string(jointTypeName(JointType::Weld)) == "weld");
+}
+
