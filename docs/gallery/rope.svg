@@ -2,34 +2,34 @@
 <rect width="100%" height="100%" fill="#0f172a"/>
 <polygon points="90.000,360.000 135.000,360.000 135.000,90.000 90.000,90.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
 <polygon points="585.000,360.000 630.000,360.000 630.000,90.000 585.000,90.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
-<polygon points="133.405,102.226 169.457,120.680 172.738,114.271 136.686,95.817" fill="hsl(274,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="169.844,120.852 207.424,135.952 210.108,129.271 172.529,114.171" fill="hsl(51,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="207.444,135.965 244.749,151.730 247.552,145.097 210.246,129.333" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="244.844,151.766 282.168,167.487 284.963,160.852 247.639,145.130" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="282.579,167.632 321.227,179.739 323.379,172.868 284.731,160.761" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="321.407,179.793 360.484,190.433 362.376,183.486 323.299,172.846" fill="hsl(239,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="361.614,190.593 402.096,189.380 401.880,182.183 361.399,183.397" fill="hsl(16,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="403.666,188.950 439.910,170.876 436.697,164.433 400.453,182.506" fill="hsl(153,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="440.079,170.791 475.655,151.435 472.214,145.110 436.638,164.466" fill="hsl(290,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="475.478,151.521 512.476,135.045 509.547,128.468 472.549,144.943" fill="hsl(67,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="512.581,134.992 549.386,118.091 546.381,111.548 509.576,128.449" fill="hsl(204,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="549.245,118.153 586.503,102.276 583.680,95.653 546.422,111.530" fill="hsl(341,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<circle cx="389.647" cy="162.564" r="20.250" fill="hsl(118,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<line x1="389.647" y1="162.564" x2="407.706" y2="153.402" stroke="#0f172a" stroke-width="1.5"/>
-<circle cx="355.857" cy="163.375" r="13.500" fill="hsl(255,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<line x1="355.857" y1="163.375" x2="348.665" y2="151.950" stroke="#0f172a" stroke-width="1.5"/>
+<polygon points="132.633,101.721 162.925,128.602 167.704,123.217 137.412,96.336" fill="hsl(274,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="163.535,129.041 198.568,149.362 202.181,143.134 167.148,122.813" fill="hsl(51,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="198.833,149.503 235.292,167.139 238.427,160.658 201.969,143.022" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="235.457,167.225 272.647,183.261 275.497,176.650 238.308,160.613" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="273.970,183.561 314.441,185.091 314.713,177.897 274.242,176.366" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="315.264,185.030 355.097,177.709 353.795,170.627 313.962,177.948" fill="hsl(239,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="355.183,177.694 394.924,169.889 393.536,162.824 353.796,170.629" fill="hsl(16,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="395.182,169.833 434.365,159.589 432.543,152.623 393.360,162.868" fill="hsl(153,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="434.737,159.472 472.758,145.522 470.278,138.763 432.257,152.712" fill="hsl(290,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="472.796,145.508 510.857,131.667 508.397,124.900 470.335,138.742" fill="hsl(67,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="510.923,131.642 548.895,117.559 546.391,110.808 508.419,124.892" fill="hsl(204,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="548.942,117.545 586.460,102.295 583.749,95.625 546.230,110.875" fill="hsl(341,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<circle cx="318.679" cy="156.924" r="20.250" fill="hsl(118,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="318.679" y1="156.924" x2="307.076" y2="173.520" stroke="#0f172a" stroke-width="1.5"/>
+<circle cx="283.353" cy="163.712" r="13.500" fill="hsl(255,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="283.353" y1="163.712" x2="280.401" y2="176.885" stroke="#0f172a" stroke-width="1.5"/>
 <circle cx="135.000" cy="99.000" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="171.094" cy="117.473" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="208.764" cy="132.612" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="246.150" cy="148.411" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="283.565" cy="164.168" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="322.301" cy="176.306" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="361.431" cy="186.962" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="401.986" cy="185.780" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="438.304" cy="167.656" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="473.937" cy="148.272" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="511.010" cy="131.756" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="547.887" cy="114.820" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="584.988" cy="99.007" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="165.313" cy="125.906" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="200.373" cy="146.248" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="236.859" cy="163.895" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="274.072" cy="179.955" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="314.576" cy="181.497" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="354.447" cy="174.170" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="394.227" cy="166.355" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="433.454" cy="156.107" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="471.522" cy="142.142" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="509.626" cy="128.283" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="547.646" cy="114.183" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="585.000" cy="99.000" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
 <text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Rope bridge  step 260</text>
 </svg>
