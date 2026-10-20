@@ -487,3 +487,24 @@ TEST(joint_load_hanging_from_two_rods_shares_the_weight) {
   CHECK(distance(w.body(load).position, Vec2(0, 4)) < 0.02);
 }
 
+
+TEST(joint_hanging_chain_falls_asleep_and_wakes_when_poked) {
+  World w;
+  const int top = addStatic(w, {0, 10});
+  int prev = top;
+  Vec2 anchor{0, 10};
+  std::vector<int> links;
+  for (int i = 0; i < 6; ++i) {
+    const int link = addBox(w, {anchor.x, anchor.y - 0.25}, 0.12, 0.5);  // already hanging straight down
+    links.push_back(link);
+    w.addJoint(pin(w, JointType::Revolute, prev, link, anchor));
+    anchor.y -= 0.5;
+    prev = link;
+  }
+  for (int i = 0; i < 300; ++i) w.step();
+  for (int id : links) CHECK(w.isAsleep(id));  // one island, all asleep
+  w.body(links.back()).applyForce({50, 0});
+  w.step();
+  for (int id : links) CHECK(!w.isAsleep(id));  // the whole chain woke with its tip
+}
+
