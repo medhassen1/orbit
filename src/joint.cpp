@@ -358,4 +358,131 @@ void Joint::solvePrismatic() {
   b_->angularVelocity += iB_ * (perpS2_ * impulse.x + impulse.y);
 }
 
+// ---- position correction -------------------------------------------------
+
+namespace {
+
+constexpr double kMaxLinearCorrection = 0.2;    // metres moved per iteration at most
+constexpr double kMaxAngularCorrection = 0.1;   // radians turned per iteration at most
+constexpr double kLimitSlop = 0.002;            // limits are aimed slightly inside their range
+
+void shift(Body& a, Body& b, Vec2 impulse, double angularA, double angularB) {
+  a.position -= impulse * a.invMass;
+  a.setAngle(a.angle - a.invInertia * angularA);
+  b.position += impulse * b.invMass;
+  b.setAngle(b.angle + b.invInertia * angularB);
+}
+
+Vec2 clampLength(Vec2 v, double maxLen) {
+  const double len = length(v);
+  return len > maxLen ? v * (maxLen / len) : v;
+}
+
+// Closes the gap between the two anchors; returns the gap that was there.
+double correctPoint(Body& a, Body& b, Vec2 localA, Vec2 localB) {
+  const Vec2 rA = a.rot.apply(localA);
+  const Vec2 rB = b.rot.apply(localB);
+  const Vec2 c = (b.position + rB) - (a.position + rA);
+  const double k11 = a.invMass + b.invMass + a.invInertia * rA.y * rA.y + b.invInertia * rB.y * rB.y;
+  const double k12 = -a.invInertia * rA.x * rA.y - b.invInertia * rB.x * rB.y;
+  const double k22 = a.invMass + b.invMass + a.invInertia * rA.x * rA.x + b.invInertia * rB.x * rB.x;
+  const Vec2 impulse = Mat2(k11, k12, k12, k22).inverse() * (-clampLength(c, kMaxLinearCorrection));
+  shift(a, b, impulse, cross(rA, impulse), cross(rB, impulse));
+  return length(c);
+}
+
+// Removes relative rotation beyond `target`; returns the angle error.
+double correctAngle(Body& a, Body& b, double theta) {
+  const double k = a.invInertia + b.invInertia;
+  if (k <= 0.0) return std::fabs(theta);
+  const double lambda = -clampValue(theta, -kMaxAngularCorrection, kMaxAngularCorrection) / k;
+  shift(a, b, Vec2(0, 0), lambda, lambda);
+  return std::fabs(theta);
+}
+
+}  // namespace
+
+double Joint::solvePosition(std::vector<Body>& bodies) {
+  Body& a = bodies[static_cast<std::size_t>(def_.a)];
+  Body& b = bodies[static_cast<std::size_t>(def_.b)];
+  if (!((a.isDynamic() && a.awake) || (b.isDynamic() && b.awake))) return 0.0;
+
+  switch (def_.type) {
+    case JointType::Distance: {
+      if (def_.frequency > 0.0 && !def_.rope) return 0.0;  // a spring is allowed to stretch
+      const Vec2 rA = a.rot.apply(def_.localAnchorA);
+      const Vec2 rB = b.rot.apply(def_.localAnchorB);
+      const Vec2 d = (b.position + rB) - (a.position + rA);
+      const double len = length(d);
+      if (len < kEpsilon) return 0.0;
+      const double c = len - def_.length;
+      if (def_.rope && c <= 0.0) return 0.0;
+      const Vec2 u = d / len;
+      const double sA = cross(rA, u), sB = cross(rB, u);
+      const double k = a.invMass + b.invMass + a.invInertia * sA * sA + b.invInertia * sB * sB;
+      if (k <= 0.0) return std::fabs(c);
+      const double lambda = -clampValue(c, -kMaxLinearCorrection, kMaxLinearCorrection) / k;
+      shift(a, b, u * lambda, sA * lambda, sB * lambda);
+      return std::fabs(c);
+    }
+    case JointType::Revolute: {
+      double error = 0.0;
+      if (def_.enableLimit) {
+        const double theta = b.angle - a.angle - def_.referenceAngle;
+        if (theta < def_.lower) {
+          const double c = clampValue(theta - def_.lower + kLimitSlop, -kMaxAngularCorrection, 0.0);
+          const double k = a.invInertia + b.invInertia;
+          if (k > 0.0) shift(a, b, Vec2(0, 0), -c / k, -c / k);
+          error = std::max(error, def_.lower - theta);
+        } else if (theta > def_.upper) {
+          const double c = clampValue(theta - def_.upper - kLimitSlop, 0.0, kMaxAngularCorrection);
+          const double k = a.invInertia + b.invInertia;
+          if (k > 0.0) shift(a, b, Vec2(0, 0), -c / k, -c / k);
+          error = std::max(error, theta - def_.upper);
+        }
+      }
+      return std::max(error, correctPoint(a, b, def_.localAnchorA, def_.localAnchorB));
+    }
+    case JointType::Weld: {
+      const double angleError = correctAngle(a, b, b.angle - a.angle - def_.referenceAngle);
+      return std::max(angleError, correctPoint(a, b, def_.localAnchorA, def_.localAnchorB));
+    }
+    case JointType::Prismatic: {
+      const Vec2 axis = normalized(a.rot.apply(def_.localAxisA));
+      double error = 0.0;
+      if (def_.enableLimit) {
+        const Vec2 rA = a.rot.apply(def_.localAnchorA);
+        const Vec2 rB = b.rot.apply(def_.localAnchorB);
+        const Vec2 d = (b.position + rB) - (a.position + rA);
+        const double t = dot(axis, d);
+        double c = 0.0;
+        if (t < def_.lower) c = clampValue(t - def_.lower + kLimitSlop, -kMaxLinearCorrection, 0.0);
+        else if (t > def_.upper) c = clampValue(t - def_.upper - kLimitSlop, 0.0, kMaxLinearCorrection);
+        if (c != 0.0) {
+          const double a1 = cross(d + rA, axis), a2 = cross(rB, axis);
+          const double k = a.invMass + b.invMass + a.invInertia * a1 * a1 + b.invInertia * a2 * a2;
+          if (k > 0.0) shift(a, b, axis * (-c / k), a1 * (-c / k), a2 * (-c / k));
+          error = std::fabs(t < def_.lower ? def_.lower - t : t - def_.upper);
+        }
+      }
+      // Re-read the pose: the limit step above may have moved it.
+      const Vec2 ax = normalized(a.rot.apply(def_.localAxisA));
+      const Vec2 n = perp(ax);
+      const Vec2 rA = a.rot.apply(def_.localAnchorA);
+      const Vec2 rB = b.rot.apply(def_.localAnchorB);
+      const Vec2 d = (b.position + rB) - (a.position + rA);
+      const double s1 = cross(d + rA, n), s2 = cross(rB, n);
+      const Vec2 c(clampValue(dot(n, d), -kMaxLinearCorrection, kMaxLinearCorrection),
+                   clampValue(b.angle - a.angle - def_.referenceAngle, -kMaxAngularCorrection, kMaxAngularCorrection));
+      const double k11 = a.invMass + b.invMass + a.invInertia * s1 * s1 + b.invInertia * s2 * s2;
+      const double k12 = a.invInertia * s1 + b.invInertia * s2;
+      const double k22 = a.invInertia + b.invInertia == 0.0 ? 1.0 : a.invInertia + b.invInertia;
+      const Vec2 impulse = Mat2(k11, k12, k12, k22).inverse() * (-c);
+      shift(a, b, n * impulse.x, s1 * impulse.x + impulse.y, s2 * impulse.x + impulse.y);
+      return std::max(error, std::max(std::fabs(dot(n, d)), std::fabs(b.angle - a.angle - def_.referenceAngle)));
+    }
+  }
+  return 0.0;
+}
+
 }  // namespace orbit

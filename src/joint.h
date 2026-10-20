@@ -70,6 +70,10 @@ class Joint {
 
   void prepare(std::vector<Body>& bodies, const JointSolverParams& params);
   void solve();
+  // Moves the bodies directly to reduce the joint's position error (a
+  // non-linear Gauss-Seidel step) and returns the error before the move.
+  // Call after positions are integrated; velocities are left alone.
+  double solvePosition(std::vector<Body>& bodies);
   // True when at least one side was awake and dynamic at the last prepare().
   bool active() const { return active_; }
 
