@@ -308,3 +308,55 @@ TEST(joint_prismatic_limit_and_motor) {
   CHECK(std::fabs(w.body(cart).velocity.x) < 0.2);
 }
 
+TEST(joint_connected_bodies_skip_collision_unless_asked) {
+  for (bool collide : {false, true}) {
+    World w;
+    w.settings.gravity = {0, 0};
+    const int a = addBall(w, {0, 0}, 0.5);
+    const int b = addBall(w, {0.6, 0}, 0.5);  // overlapping
+    JointDef d;
+    d.type = JointType::Distance;
+    d.a = a;
+    d.b = b;
+    d.length = 0.6;
+    d.collideConnected = collide;
+    w.addJoint(d);
+    w.step();
+    CHECK(w.manifolds().size() == (collide ? 1u : 0u));
+  }
+}
+
+TEST(joint_chain_hangs_without_stretching) {
+  World w;
+  w.settings.allowSleeping = false;
+  const int top = addStatic(w, {0, 10});
+  int prev = top;
+  Vec2 anchor{0, 10};
+  std::vector<int> joints;
+  for (int i = 0; i < 10; ++i) {
+    const Vec2 center{anchor.x + 0.25, anchor.y};
+    const int link = addBox(w, center, 0.5, 0.12);
+    w.body(link).linearDamping = 1.0;
+    w.body(link).angularDamping = 1.0;
+    joints.push_back(w.addJoint(pin(w, JointType::Revolute, prev, link, anchor)));
+    anchor = {anchor.x + 0.5, anchor.y};
+    prev = link;
+  }
+  auto worstError = [&]() {
+    double worst = 0.0;
+    for (int j : joints) worst = std::max(worst, w.joint(j).positionError(w.bodies()));
+    return worst;
+  };
+  // Released flat, the chain whips down: a few centimetres of drift is the price of 20 iterations.
+  double worst = 0.0;
+  for (int i = 0; i < 240; ++i) {
+    w.step();
+    worst = std::max(worst, worstError());
+  }
+  CHECK(worst < 0.12);
+  // Once the swinging has died down every link sits on its anchor again.
+  for (int i = 0; i < 60 * 20; ++i) w.step();
+  CHECK(worstError() < 0.01);
+  CHECK(w.body(joints.size() ? w.joint(joints.back()).def().b : 0).position.y < 10.0 - 4.0);
+}
+
