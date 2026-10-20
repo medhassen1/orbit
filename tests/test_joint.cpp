@@ -76,3 +76,37 @@ TEST(joint_add_rejects_bad_bodies) {
   }
   CHECK(threw);
 }
+
+TEST(joint_revolute_pendulum_matches_physical_pendulum_period) {
+  World w;
+  w.settings.allowSleeping = false;
+  const double L = 2.0, r = 0.1;
+  const int pivot = addStatic(w, {0, 5});
+  const int bob = addBall(w, {L * std::sin(0.1), 5 - L * std::cos(0.1)}, r);
+  w.addJoint(pin(w, JointType::Revolute, pivot, bob, {0, 5}));
+  std::vector<double> x;
+  for (int i = 0; i < 60 * 12; ++i) {
+    w.step();
+    x.push_back(w.body(bob).position.x);
+  }
+  const auto up = upwardCrossings(x, w.settings.dt);
+  CHECK(up.size() >= 4);
+  const double period = (up.back() - up.front()) / static_cast<double>(up.size() - 1);
+  // A disc of radius r swinging about a pivot L away: I = m (L^2 + r^2/2).
+  const double expected = 2.0 * kPi * std::sqrt((L * L + 0.5 * r * r) / (9.81 * L));
+  CHECK(std::fabs(period - expected) / expected < 0.03);
+}
+
+TEST(joint_revolute_keeps_anchor_together_while_swinging) {
+  World w;
+  w.settings.allowSleeping = false;
+  const int pivot = addStatic(w, {0, 5});
+  const int bob = addBall(w, {2, 5}, 0.2);  // released horizontally
+  const int j = w.addJoint(pin(w, JointType::Revolute, pivot, bob, {0, 5}));
+  double worst = 0.0;
+  for (int i = 0; i < 600; ++i) {
+    w.step();
+    worst = std::max(worst, w.joint(j).positionError(w.bodies()));
+  }
+  CHECK(worst < 0.03);
+}
