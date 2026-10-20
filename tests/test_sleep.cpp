@@ -206,4 +206,3 @@ TEST(sleep_does_not_change_where_things_settle) {
   const Vec2 b = settle(false);
   CHECK(distance(a, b) < 0.02);
 }
-
