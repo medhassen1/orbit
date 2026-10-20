@@ -131,8 +131,8 @@ docs/       architecture, scene format, roadmap, gallery
 ## Known limits
 
 Stacks taller than about five boxes topple, fast bodies can overlap before
-their first contact is detected, and heavily loaded joint chains drift a few
-centimetres while they swing. See
+their first contact is detected, and very long heavy joint chains stretch a
+little while they whip. See
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the [roadmap](docs/ROADMAP.md).
 
 ## License
