@@ -88,6 +88,7 @@ class Joint {
   // Signed distance of anchor B from anchor A along the slide axis.
   double translation(const std::vector<Body>& bodies) const;
   // Remaining violation of the joint's equality constraints, in metres (angles count as radians).
+  // Springs have none: stretching is what they are for.
   double positionError(const std::vector<Body>& bodies) const;
   // Impulse the motor applied during the last step.
   double motorImpulse() const { return motorImpulse_; }

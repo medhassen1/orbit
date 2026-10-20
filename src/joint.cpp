@@ -53,6 +53,7 @@ double Joint::positionError(const std::vector<Body>& bodies) const {
   const Vec2 d = anchorB(bodies) - anchorA(bodies);
   switch (def_.type) {
     case JointType::Distance: {
+      if (def_.frequency > 0.0 && !def_.rope) return 0.0;  // a spring is meant to stretch
       const double stretch = length(d) - def_.length;
       return def_.rope ? std::max(stretch, 0.0) : std::fabs(stretch);
     }
