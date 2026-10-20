@@ -646,3 +646,47 @@ TEST(joint_position_pass_repairs_a_badly_placed_start) {
   CHECK(w.joint(j).positionError(w.bodies()) < 0.01);  // one step is enough
 }
 
+TEST(joint_prismatic_limit_holds_against_a_hard_push) {
+  World w;
+  w.settings.gravity = {0, 0};
+  w.settings.allowSleeping = false;
+  const int rail = addStatic(w, {0, 0});
+  const int cart = addBox(w, {0, 0}, 0.6, 0.4);
+  JointDef d = pin(w, JointType::Prismatic, rail, cart, {0, 0});
+  d.enableLimit = true;
+  d.lower = -1.0;
+  d.upper = 1.0;
+  const int j = w.addJoint(d);
+  w.body(cart).velocity = {30.0, 0.0};  // slams into the stop
+  double deepest = 0.0;
+  for (int i = 0; i < 60; ++i) {
+    w.step();
+    deepest = std::max(deepest, w.joint(j).translation(w.bodies()) - 1.0);
+  }
+  CHECK(deepest < 0.6);   // the stop is speculative: one step of overshoot at most
+  CHECK(std::fabs(w.joint(j).translation(w.bodies()) - 1.0) < 0.01);
+}
+
+TEST(joint_revolute_limit_position_pass_keeps_the_angle_in_range) {
+  World w;
+  w.settings.gravity = {0, 0};
+  w.settings.allowSleeping = false;
+  const int hub = addStatic(w, {0, 0});
+  const int arm = addBox(w, {1, 0}, 2.0, 0.2);
+  JointDef d = pin(w, JointType::Revolute, hub, arm, {0, 0});
+  d.enableLimit = true;
+  d.lower = -0.5;
+  d.upper = 0.5;
+  const int j = w.addJoint(d);
+  w.body(arm).angularVelocity = 20.0;
+  double worst = 0.0;
+  for (int i = 0; i < 60; ++i) {
+    w.step();
+    worst = std::max(worst, w.joint(j).angle(w.bodies()) - 0.5);
+  }
+  CHECK(worst < 0.01);  // it never got meaningfully past the stop
+  const double rest = w.joint(j).angle(w.bodies());
+  CHECK(rest > 0.45 && rest <= 0.5 + 0.01);  // and settles at the stop, not far from it
+  CHECK(std::fabs(w.body(arm).angularVelocity) < 0.1);
+}
+
