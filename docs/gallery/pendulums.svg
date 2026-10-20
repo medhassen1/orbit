@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720.000" height="630.000" viewBox="0 0 720.000 630.000">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="121.500,103.500 148.500,103.500 148.500,76.500 121.500,76.500" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<circle cx="95.091" cy="271.201" r="22.500" fill="hsl(137,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="95.091" y1="271.201" x2="115.235" y2="281.226" stroke="#0f172a" stroke-width="1.5"/>
+<polygon points="346.500,103.500 373.500,103.500 373.500,76.500 346.500,76.500" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<circle cx="320.368" cy="271.262" r="22.500" fill="hsl(51,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="320.368" y1="271.262" x2="342.868" y2="271.262" stroke="#0f172a" stroke-width="1.5"/>
+<polygon points="571.500,103.500 598.500,103.500 598.500,76.500 571.500,76.500" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="566.906,269.338 584.883,270.248 593.985,90.478 576.008,89.568" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<circle cx="135.000" cy="90.000" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<line x1="360.000" y1="90.000" x2="320.368" y2="271.262" stroke="#fde68a" stroke-width="2.000"/>
+<circle cx="585.000" cy="90.000" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Pendulums  step 100</text>
+</svg>
