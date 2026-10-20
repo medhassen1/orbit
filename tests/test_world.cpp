@@ -232,3 +232,31 @@ TEST(world_static_bodies_never_move) {
   CHECK(w.body(g).position == p);
   CHECK(w.body(g).velocity == Vec2(0, 0));
 }
+
+TEST(world_damping_decays_velocity_exponentially) {
+  World w;
+  w.settings.gravity = {0, 0};
+  w.settings.dt = 0.01;
+  BodyDef d;
+  d.velocity = {10, 0};
+  d.angularVelocity = 4.0;
+  d.linearDamping = 2.0;
+  d.angularDamping = 1.0;
+  int id = w.addBody(Shape::circle(0.5), d);
+  for (int i = 0; i < 100; ++i) w.step();
+  // implicit Euler: v_n = v0 / (1 + c dt)^n ~ v0 e^{-c t}
+  CHECK_NEAR(w.body(id).velocity.x, 10.0 * std::exp(-2.0), 0.15);
+  CHECK_NEAR(w.body(id).angularVelocity, 4.0 * std::exp(-1.0), 0.05);
+  CHECK(w.body(id).velocity.x > 0.0);
+}
+
+TEST(world_huge_damping_is_stable) {
+  World w;
+  w.settings.gravity = {0, 0};
+  BodyDef d;
+  d.velocity = {5, 5};
+  d.linearDamping = 1e6;
+  int id = w.addBody(Shape::circle(0.5), d);
+  w.step();
+  CHECK(std::fabs(w.body(id).velocity.x) < 1e-3);
+}

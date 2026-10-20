@@ -108,3 +108,10 @@ TEST(scene_ignores_comments_and_blank_lines) {
 TEST(scene_missing_file_throws) {
   CHECK_THROWS(loadSceneFile("/definitely/not/here.txt"));
 }
+
+TEST(scene_parses_damping) {
+  Scene s = parseScene("circle radius=1 damping=0.5 spin_damping=0.25\n");
+  CHECK_NEAR(s.world.bodies()[0].linearDamping, 0.5, 1e-12);
+  CHECK_NEAR(s.world.bodies()[0].angularDamping, 0.25, 1e-12);
+  CHECK_THROWS(parseScene("circle radius=1 damping=-1\n"));
+}
