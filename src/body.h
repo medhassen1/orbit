@@ -84,6 +84,10 @@ struct Body {
 
   bool contains(Vec2 worldPoint) const;
 
+  // Converts between world space and this body's frame (origin at its centre of mass).
+  Vec2 toLocal(Vec2 worldPoint) const { return rot.applyInv(worldPoint - position); }
+  Vec2 toWorld(Vec2 localPoint) const { return position + rot.apply(localPoint); }
+
   double kineticEnergy() const;
   // Potential energy in a uniform gravity field: -m g . p
   double potentialEnergy(Vec2 gravity) const;

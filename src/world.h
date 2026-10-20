@@ -1,12 +1,15 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
+#include <set>
 #include <utility>
 #include <vector>
 
 #include "body.h"
 #include "collision.h"
+#include "joint.h"
 
 namespace orbit {
 
@@ -20,6 +23,21 @@ struct WorldSettings {
   double restitutionThreshold = 1.0;  // impacts slower than this do not bounce
   bool warmStarting = true;           // reuse last step's contact impulses
   double warmStartDistance = 0.05;    // max drift for matching a contact to last step's
+  double jointBaumgarte = 0.2;        // fraction of joint position error removed per step
+  double jointMaxPush = 5.0;          // cap on the corrective velocity of a joint
+  bool allowSleeping = true;
+  double sleepLinearTolerance = 0.05;   // m/s below which a body counts as resting
+  double sleepAngularTolerance = 0.05;  // rad/s
+  double timeToSleep = 0.5;             // seconds an island must rest before it sleeps
+};
+
+// A sensor started or stopped overlapping another body.
+struct SensorEvent {
+  enum class Kind { Begin, End };
+  Kind kind = Kind::Begin;
+  long step = 0;
+  int sensor = -1;
+  int other = -1;
 };
 
 // Impulses solved for one contact point last step, kept for warm starting.
@@ -53,8 +71,28 @@ class World {
   std::vector<Body>& bodies() { return bodies_; }
   const std::vector<Body>& bodies() const { return bodies_; }
 
+  // Joints. Anchors are given in each body's own frame (see Body::toLocal).
+  // Throws std::invalid_argument for unknown bodies or a joint from a body to itself.
+  int addJoint(JointDef def);
+  Joint& joint(int id) { return joints_[static_cast<std::size_t>(id)]; }
+  const Joint& joint(int id) const { return joints_[static_cast<std::size_t>(id)]; }
+  const std::vector<Joint>& joints() const { return joints_; }
+
+  // Sleeping. A sleeping body is frozen until something touches it, a force
+  // is applied to it, or wake() is called; its whole island wakes with it.
+  bool isAsleep(int id) const { return !body(id).awake; }
+  int sleepingCount() const;
+  void wake(int id);
+  void sleep(int id);  // puts the body and everything it is connected to to sleep now
+
   // Advances the simulation by settings.dt.
   void step();
+
+  // Sensor overlaps that began or ended during the last step, and every event so far.
+  const std::vector<SensorEvent>& events() const { return events_; }
+  const std::vector<SensorEvent>& eventLog() const { return eventLog_; }
+  // Called for each event as it happens, in addition to recording it.
+  std::function<void(const SensorEvent&)> onSensorEvent;
 
   const std::vector<Manifold>& manifolds() const { return manifolds_; }
   const StepStats& stats() const { return stats_; }
@@ -72,7 +110,13 @@ class World {
 
  private:
   std::vector<Body> bodies_;
+  std::vector<Joint> joints_;
+  std::set<std::pair<int, int>> jointPairs_;  // bodies joined without collideConnected
   std::vector<Manifold> manifolds_;
+  std::set<std::pair<int, int>> sensorOverlaps_;  // (sensor, other) pairs overlapping now
+  std::vector<SensorEvent> events_;
+  std::vector<SensorEvent> eventLog_;
+  int nextSleepGroup_ = 0;
   StepStats stats_;
   long stepCount_ = 0;
 
@@ -82,6 +126,8 @@ class World {
   void detectCollisions();
   void solveVelocities();
   void integratePositions();
+  void updateSleeping();
+  void emitSensorEvents(const std::set<std::pair<int, int>>& current);
 };
 
 }  // namespace orbit
