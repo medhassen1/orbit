@@ -206,3 +206,17 @@ TEST(sleep_does_not_change_where_things_settle) {
   const Vec2 b = settle(false);
   CHECK(distance(a, b) < 0.02);
 }
+
+TEST(sleep_stats_count_awake_bodies_and_islands) {
+  World w;
+  w.settings.allowSleeping = false;
+  addGround(w);
+  addBox(w, {0, 0.5});
+  addBox(w, {0, 1.5});   // stacked on the first: same island
+  addBox(w, {8, 0.5});   // alone
+  addBall(w, {-8, 6});   // falling, alone
+  run(w, 5);
+  CHECK(w.stats().awake == 4);
+  CHECK(w.stats().islands == 3);
+}
+
