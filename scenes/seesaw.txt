@@ -1,0 +1,10 @@
+# A plank balanced on a wedge; a heavy ball dropped on one end launches a light crate.
+title Seesaw
+gravity 0 -9.81
+view -6 -1 6 8
+
+box pos=0,-0.5 size=20,1 static friction=0.7 name=floor
+polygon points=-0.5,0;0.5,0;0,0.8 static name=wedge
+box pos=0,1.05 size=8,0.25 density=1 friction=0.6 name=plank
+box pos=3,1.4 size=0.6,0.6 density=0.3 friction=0.5 name=crate
+circle pos=-3.4,5.5 radius=0.5 density=4 restitution=0.1 name=weight
