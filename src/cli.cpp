@@ -111,3 +111,95 @@ bool parseArgs(int argc, const char* const* argv, CliOptions& out, std::string& 
   }
   return true;
 }
+
+namespace {
+
+std::string framePath(const std::string& dir, int index) {
+  char name[32];
+  std::snprintf(name, sizeof name, "frame_%05d.svg", index);
+  return (std::filesystem::path(dir) / name).string();
+}
+
+}  // namespace
+
+int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
+  if (o.help) {
+    out << usageText();
+    return 0;
+  }
+  if (o.version) {
+    out << "orbit " << version() << "\n";
+    return 0;
+  }
+
+  Scene scene;
+  try {
+    scene = loadSceneFile(o.scenePath);
+  } catch (const std::exception& e) {
+    err << "orbit: " << e.what() << "\n";
+    return 1;
+  }
+  World& world = scene.world;
+  if (o.dt > 0.0) world.settings.dt = o.dt;
+  const AABB view = scene.hasView ? scene.view : fitView(world);
+
+  std::ofstream csvFile;
+  std::unique_ptr<CsvTrace> trace;
+  if (!o.csvPath.empty()) {
+    csvFile.open(o.csvPath);
+    if (!csvFile) {
+      err << "orbit: cannot write " << o.csvPath << "\n";
+      return 1;
+    }
+    trace = std::make_unique<CsvTrace>(csvFile);
+  }
+  if (!o.outDir.empty()) {
+    std::error_code ec;
+    std::filesystem::create_directories(o.outDir, ec);
+    if (ec) {
+      err << "orbit: cannot create " << o.outDir << ": " << ec.message() << "\n";
+      return 1;
+    }
+  }
+
+  RenderOptions ro;
+  ro.width = o.width;
+  ro.showContacts = o.contacts;
+  const double e0 = world.totalEnergy();
+  int frames = 0;
+  long maxContacts = 0;
+
+  auto emit = [&](int step) {
+    if (trace) trace->sample(world);
+    if (o.outDir.empty()) return;
+    ro.label = scene.title.empty() ? "step " + std::to_string(step) : scene.title + "  step " + std::to_string(step);
+    std::ofstream f(framePath(o.outDir, frames));
+    f << renderSvg(world, view, ro);
+    ++frames;
+  };
+
+  emit(0);
+  for (int step = 1; step <= o.steps; ++step) {
+    world.step();
+    maxContacts = std::max<long>(maxContacts, world.stats().contacts);
+    if (step % o.every == 0 || step == o.steps) emit(step);
+  }
+
+  out << "simulated " << world.bodies().size() << " bodies for " << o.steps << " steps (" << world.time() << " s)\n";
+  if (!o.outDir.empty()) out << "wrote " << frames << " frames to " << o.outDir << "\n";
+  if (o.stats) {
+    char buf[200];
+    std::snprintf(buf, sizeof buf, "energy %.4f -> %.4f, kinetic %.4f, momentum (%.4f, %.4f), peak contacts %ld\n", e0,
+                  world.totalEnergy(), world.kineticEnergy(), world.momentum().x, world.momentum().y, maxContacts);
+    out << buf;
+  }
+  if (o.checksum) {
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "checksum %016llx\n", static_cast<unsigned long long>(world.checksum()));
+    out << buf;
+  }
+  if (o.ascii) out << renderAscii(world, view);
+  return 0;
+}
+
+}  // namespace orbit
