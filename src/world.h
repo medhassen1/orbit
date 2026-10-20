@@ -23,8 +23,10 @@ struct WorldSettings {
   double restitutionThreshold = 1.0;  // impacts slower than this do not bounce
   bool warmStarting = true;           // reuse last step's contact impulses
   double warmStartDistance = 0.05;    // max drift for matching a contact to last step's
-  double jointBaumgarte = 0.2;        // fraction of joint position error removed per step
-  double jointMaxPush = 5.0;          // cap on the corrective velocity of a joint
+  int jointPositionIterations = 8;    // position-correction passes over the joints per step; 0 uses a velocity bias instead
+  double jointLinearSlop = 0.001;     // position correction stops early once every joint is this close
+  double jointBaumgarte = 0.2;        // with no position passes: fraction of joint error removed per step via velocity
+  double jointMaxPush = 5.0;          // cap on that corrective velocity
   bool allowSleeping = true;
   double sleepLinearTolerance = 0.05;   // m/s below which a body counts as resting
   double sleepAngularTolerance = 0.05;  // rad/s
@@ -128,6 +130,7 @@ class World {
   void detectCollisions();
   void solveVelocities();
   void integratePositions();
+  void correctJointPositions();
   void updateSleeping();
   void emitSensorEvents(const std::set<std::pair<int, int>>& current);
 };

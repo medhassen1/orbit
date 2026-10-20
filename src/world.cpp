@@ -34,6 +34,7 @@ void World::step() {
   detectCollisions();
   solveVelocities();
   integratePositions();
+  correctJointPositions();
   updateSleeping();
   ++stepCount_;
 }
@@ -226,7 +227,10 @@ void World::solveVelocities() {
     constraints.swap(sorted);
   }
 
-  const JointSolverParams jointParams{settings.dt, settings.jointBaumgarte, settings.jointMaxPush, settings.warmStarting};
+  // With position passes the velocity rows aim for zero relative velocity and the
+  // position passes fix the error; without them a velocity bias does both.
+  const double velocityBias = settings.jointPositionIterations > 0 ? 0.0 : settings.jointBaumgarte;
+  const JointSolverParams jointParams{settings.dt, velocityBias, settings.jointMaxPush, settings.warmStarting};
   for (Joint& j : joints_) j.prepare(bodies_, jointParams);
 
   for (int it = 0; it < settings.iterations; ++it) {
@@ -278,6 +282,15 @@ void World::integratePositions() {
     b.setAngle(b.angle + b.angularVelocity * dt);
     b.force = {0, 0};
     b.torque = 0.0;
+  }
+}
+
+void World::correctJointPositions() {
+  if (joints_.empty()) return;
+  for (int it = 0; it < settings.jointPositionIterations; ++it) {
+    double worst = 0.0;
+    for (Joint& j : joints_) worst = std::max(worst, j.solvePosition(bodies_));
+    if (worst <= settings.jointLinearSlop) break;
   }
 }
 
