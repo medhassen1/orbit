@@ -212,3 +212,27 @@ TEST(scene_pendulums_conserve_energy_closely) {
   CHECK(std::fabs(s.world.totalEnergy() - e0) / std::fabs(e0) < 0.01);
 }
 
+TEST(scene_rope_bridge_sags_and_holds_its_weight) {
+  Scene s = loadSceneFile(scene("rope"));
+  CHECK(worstJointError(s.world) < 1e-3);  // generated with no stretched joint
+  const int weight = bodyNamed(s.world, "weight");
+  const double start = s.world.body(weight).position.y;
+  double worst = 0.0;
+  for (int i = 0; i < 600; ++i) {
+    s.world.step();
+    worst = std::max(worst, worstJointError(s.world));
+  }
+  CHECK(worst < 0.12);
+  CHECK(s.world.body(weight).position.y < start - 1.0);   // it landed and pushed the bridge down
+  CHECK(s.world.body(weight).position.y > -3.0);          // but the bridge held it
+}
+
+TEST(scene_car_drives_up_the_ramp_and_stops_at_the_wall) {
+  Scene s = run("car", 600);
+  const int chassis = bodyNamed(s.world, "chassis");
+  CHECK(s.world.body(chassis).position.x > 20.0);
+  CHECK(s.world.body(chassis).position.y > 1.0);   // up on the ramp, not flipped under it
+  CHECK(std::fabs(s.world.body(chassis).angle) < 0.5);
+  CHECK(worstJointError(s.world) < 0.02);
+}
+
