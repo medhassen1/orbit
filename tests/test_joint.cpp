@@ -267,3 +267,44 @@ TEST(joint_motor_torque_limit_bounds_acceleration) {
   CHECK(std::fabs(w.body(wheel).angularVelocity - expected) / expected < 0.05);
 }
 
+TEST(joint_prismatic_slides_along_axis_only) {
+  World w;
+  w.settings.gravity = {0, -9.81};
+  w.settings.allowSleeping = false;
+  const int rail = addStatic(w, {0, 5});
+  const int cart = addBox(w, {0, 5}, 0.6, 0.4);
+  w.body(cart).velocity = {2.0, 0.0};
+  JointDef d = pin(w, JointType::Prismatic, rail, cart, {0, 5});
+  d.localAxisA = {1, 0};
+  const int j = w.addJoint(d);
+  for (int i = 0; i < 120; ++i) w.step();
+  CHECK(std::fabs(w.body(cart).position.y - 5.0) < 0.02);  // gravity cannot pull it off the rail
+  CHECK(std::fabs(w.body(cart).angle) < 0.02);
+  CHECK(std::fabs(w.body(cart).position.x - 4.0) < 0.1);   // it kept sliding at 2 m/s
+  CHECK(std::fabs(w.joint(j).translation(w.bodies()) - w.body(cart).position.x) < 0.02);
+}
+
+TEST(joint_prismatic_limit_and_motor) {
+  World w;
+  w.settings.gravity = {0, 0};
+  w.settings.allowSleeping = false;
+  const int rail = addStatic(w, {0, 0});
+  const int cart = addBox(w, {0, 0}, 0.6, 0.4);
+  JointDef d = pin(w, JointType::Prismatic, rail, cart, {0, 0});
+  d.enableLimit = true;
+  d.lower = -1.0;
+  d.upper = 2.0;
+  d.enableMotor = true;
+  d.motorSpeed = 3.0;
+  d.maxMotor = 500.0;
+  const int j = w.addJoint(d);
+  double farthest = 0.0;
+  for (int i = 0; i < 120; ++i) {
+    w.step();
+    farthest = std::max(farthest, w.joint(j).translation(w.bodies()));
+  }
+  CHECK(farthest < 2.0 + 0.1);
+  CHECK(std::fabs(w.joint(j).translation(w.bodies()) - 2.0) < 0.1);  // pinned against the stop
+  CHECK(std::fabs(w.body(cart).velocity.x) < 0.2);
+}
+
