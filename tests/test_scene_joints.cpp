@@ -132,4 +132,3 @@ TEST(scene_repeat_names_work_as_joint_targets) {
   CHECK(s.world.joints().size() == 3);
   CHECK(s.world.joint(2).def().b == 3);
 }
-
