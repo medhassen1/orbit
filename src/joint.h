@@ -126,7 +126,6 @@ class Joint {
   double axisA1_ = 0, axisA2_ = 0;
   double axisMass_ = 0;
   double limitBiasLower_ = 0, limitBiasUpper_ = 0;
-  bool atLower_ = false, atUpper_ = false;
 
   // Accumulated impulses.
   Vec2 pointImpulse_{0, 0};

@@ -190,13 +190,10 @@ void Joint::prepareRevoluteAxis() {
   const double k = iA_ + iB_;
   axisMass_ = k > 0.0 ? 1.0 / k : 0.0;
   const double theta = b_->angle - a_->angle - def_.referenceAngle;
-  atLower_ = atUpper_ = false;
   if (!def_.enableLimit) return;
   // Speculative bias: while inside the range the limit may only close the gap, not cross it.
   const double cl = theta - def_.lower;
   const double cu = def_.upper - theta;
-  atLower_ = true;
-  atUpper_ = true;
   limitBiasLower_ = cl > 0.0 ? cl / params_.dt : cap(params_.baumgarte / params_.dt * cl);
   limitBiasUpper_ = cu > 0.0 ? cu / params_.dt : cap(params_.baumgarte / params_.dt * cu);
 }
@@ -207,13 +204,10 @@ void Joint::preparePrismaticAxis() {
   axisA2_ = cross(rB_, axis_);
   const double k = mA_ + mB_ + iA_ * axisA1_ * axisA1_ + iB_ * axisA2_ * axisA2_;
   axisMass_ = k > 0.0 ? 1.0 / k : 0.0;
-  atLower_ = atUpper_ = false;
   if (!def_.enableLimit) return;
   const double t = dot(axis_, d);
   const double cl = t - def_.lower;
   const double cu = def_.upper - t;
-  atLower_ = true;
-  atUpper_ = true;
   limitBiasLower_ = cl > 0.0 ? cl / params_.dt : cap(params_.baumgarte / params_.dt * cl);
   limitBiasUpper_ = cu > 0.0 ? cu / params_.dt : cap(params_.baumgarte / params_.dt * cu);
 }
