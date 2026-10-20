@@ -287,3 +287,27 @@ TEST(world_torque_gives_constant_angular_acceleration) {
   }
   CHECK_NEAR(w.body(id).angularVelocity, 0.5 / inertia * 1.0, 1e-9);
 }
+
+TEST(world_off_centre_impact_conserves_angular_momentum) {
+  World w;
+  w.settings.gravity = {0, 0};
+  // A moving ball glances the corner region of a resting box with no restitution.
+  BodyDef box;
+  box.position = {0, 0};
+  box.friction = 0.0;
+  box.restitution = 0.0;
+  int boxId = w.addBody(Shape::box(2, 2), box);
+  BodyDef ball;
+  ball.position = {-2.0, 0.7};
+  ball.velocity = {6, 0};
+  ball.friction = 0.0;
+  ball.restitution = 0.0;
+  int ballId = w.addBody(Shape::circle(0.5), ball);
+  double L0 = w.body(boxId).angularMomentum() + w.body(ballId).angularMomentum();
+  Vec2 p0 = w.momentum();
+  for (int i = 0; i < 90; ++i) w.step();
+  double L1 = w.body(boxId).angularMomentum() + w.body(ballId).angularMomentum();
+  CHECK_NEAR(L1, L0, std::fabs(L0) * 0.02);
+  CHECK_NEAR(w.momentum().x, p0.x, std::fabs(p0.x) * 0.02);
+  CHECK(std::fabs(w.body(boxId).angularVelocity) > 0.1);  // the glancing blow spun the box
+}
