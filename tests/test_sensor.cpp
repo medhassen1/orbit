@@ -50,3 +50,43 @@ TEST(sensor_does_not_disturb_the_body_passing_through) {
   CHECK(fall(true) == fall(false));  // bit for bit
 }
 
+TEST(sensor_creates_no_contacts) {
+  World w;
+  addSensor(w, {0, 0}, 2, 2);
+  addBall(w, {0, 0.2});
+  w.settings.gravity = {0, 0};
+  w.step();
+  CHECK(w.manifolds().empty());
+  CHECK(w.events().size() == 1);
+}
+
+TEST(sensor_events_cover_only_the_step_they_happen_in) {
+  World w;
+  addSensor(w, {0, 5}, 2, 1);
+  addBall(w, {0, 7});
+  std::size_t stepsWithEvents = 0;
+  for (int i = 0; i < 120; ++i) {
+    w.step();
+    if (!w.events().empty()) ++stepsWithEvents;
+  }
+  CHECK(stepsWithEvents == 2);
+  CHECK(w.eventLog().size() == 2);
+}
+
+TEST(sensor_callback_fires_for_every_event) {
+  World w;
+  addSensor(w, {0, 5}, 2, 1);
+  addBall(w, {0, 7});
+  addBall(w, {0.5, 8});
+  int calls = 0;
+  int begins = 0;
+  w.onSensorEvent = [&](const SensorEvent& e) {
+    ++calls;
+    if (e.kind == SensorEvent::Kind::Begin) ++begins;
+  };
+  for (int i = 0; i < 150; ++i) w.step();
+  CHECK(calls == static_cast<int>(w.eventLog().size()));
+  CHECK(begins == 2);
+  CHECK(calls == 4);
+}
+
