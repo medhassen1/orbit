@@ -8,10 +8,12 @@ in this list.
 | `vec2`, `rot`, `mat2`, `transform` | maths on doubles |
 | `aabb` | axis-aligned bounding boxes |
 | `shape` | circles and convex polygons, hull building, mass properties |
-| `body` | state, mass, impulses, energy |
+| `filter` | collision categories, masks and groups |
+| `body` | state, mass, impulses, energy, sleep state |
 | `broadphase` | sweep-and-prune pair finding (plus a brute-force reference) |
 | `collision` | narrowphase: circle/circle, polygon/circle, SAT polygon/polygon |
-| `world` | stepping and the contact solver |
+| `joint` | distance, revolute, prismatic and weld constraints with limits and motors |
+| `world` | stepping, the contact and joint solver, sleeping islands, sensor events |
 | `scene` | text format parser |
 | `render`, `trace` | SVG, ASCII and CSV output |
 | `cli` | argument parsing and the `orbit` command |
@@ -22,15 +24,24 @@ in this list.
 
 1. **integrate forces** - gravity and applied forces change velocities
    (semi-implicit Euler: velocities first, positions use the new velocities).
+   Sleeping bodies are skipped; a force applied to one wakes its island.
 2. **broadphase** - bodies are sorted by AABB minimum x; a sweep emits
    overlapping pairs, sorted so runs are deterministic. AABBs are fattened by
-   the contact margin so near-touching pairs are found.
+   the contact margin so near-touching pairs are found. Pairs the collision
+   filter forbids, pairs where neither body is awake and dynamic, and pairs of
+   sensors are dropped here.
 3. **narrowphase** - each pair produces a manifold: a normal pointing from body
-   A to body B and up to two contact points.
-4. **velocity solve** - sequential impulses over all contacts for
-   `iterations` passes: friction first (clamped by `mu * normal impulse`), then
-   the non-penetration constraint (accumulated impulse clamped at zero).
+   A to body B and up to two contact points. Pairs joined by a joint are
+   skipped. Sensor pairs only produce overlap events. A contact between an
+   awake body and a sleeper wakes the sleeper's island.
+4. **velocity solve** - sequential impulses for `iterations` passes. Each pass
+   solves every joint first, then every contact: friction first (clamped by
+   `mu * normal impulse`), then the non-penetration constraint (accumulated
+   impulse clamped at zero).
 5. **integrate positions**.
+6. **sleeping** - touching and jointed awake bodies are grouped into islands;
+   an island whose slowest-resting body has been resting long enough falls
+   asleep.
 
 ## Contacts
 
@@ -54,6 +65,62 @@ in this list.
   `maxPushVelocity`, rather than moving bodies directly.
 * **Restitution** applies only to impacts faster than `restitutionThreshold`.
 
+## Joints
+
+A joint is a velocity constraint solved by the same sequential-impulse loop as
+contacts. `Joint::prepare()` runs once per step: it rotates the local anchors
+into the world, builds the effective-mass matrices, computes a position bias and
+re-applies the previous step's accumulated impulses (warm starting).
+`Joint::solve()` then runs once per iteration.
+
+* **Distance.** One row along the line between the anchors. Rigid by default
+  (Baumgarte bias), or a spring: given a frequency and damping ratio the row
+  gets extra compliance `gamma = 1 / (h (d + h k))` and bias `C h k gamma`, so
+  the spring is stable at any stiffness. A rope clamps the accumulated impulse
+  to one sign, and while slack uses `C / h` as the bias so the anchors may
+  approach the limit but not cross it.
+* **Revolute.** A 2x2 block solves both components of the point constraint at
+  once. An optional motor (impulse clamped to `maxTorque * h`) and a pair of
+  one-sided limit rows are solved before the pin. Limit rows use the same
+  speculative bias as contacts.
+* **Weld.** The pin block plus a relative-angle row.
+* **Prismatic.** A 2x2 block holds the body on the axis (perpendicular offset
+  and relative angle); motor and limits act along the axis.
+
+Position error is removed through the velocity bias (`jointBaumgarte`, capped by
+`jointMaxPush`), never by moving bodies. Under heavy loads this leaves a few
+centimetres of transient drift (a ten-link chain whipped down from horizontal
+drifts about 8 cm) which closes again once the motion dies down.
+
+Bodies joined by a joint do not collide with each other unless the joint is
+created with `collideConnected`.
+
+## Sleeping
+
+After the position update the world builds islands with union-find: every
+contact between two dynamic bodies and every joint between two dynamic bodies
+unites them. Static bodies never join an island (they would connect the whole
+world). Each awake body whose speeds are below `sleepLinearTolerance` and
+`sleepAngularTolerance` accumulates rest time, anything faster resets it, and an
+island sleeps when its *minimum* rest time reaches `timeToSleep`. Putting a
+whole island to sleep at once is what makes it safe: a stack never sleeps one
+box at a time. Sleeping bodies have their velocities zeroed, keep a shared
+`sleepGroup` id and are skipped by integration, broadphase and the solver.
+
+Waking is just as collective: a contact from an awake body, a force, or
+`World::wake()` wakes everything in the sleeper's group. Bodies with
+`allowSleep = false` keep their island awake. Sensors still watch sleeping
+bodies, so a body that falls asleep inside a sensor does not trigger an exit.
+
+## Sensors and events
+
+A sensor body goes through the broadphase but its manifolds are not solved.
+After each narrowphase the set of `(sensor, other)` pairs with real
+penetration is compared with the previous step's set; additions become `Begin`
+events and removals `End` events, recorded in `World::eventLog()` and passed to
+`World::onSensorEvent`. Events are ordered by body id, so runs are
+deterministic.
+
 ## Determinism
 
 There is no randomness anywhere. Container iteration order is fixed (sorted
@@ -62,7 +129,7 @@ bits on the same build. `World::checksum()` hashes every body's state and the
 tests compare it between runs. Different compilers or optimisation flags may
 change floating point results; do not compare checksums across builds.
 
-## Known limits (day 1)
+## Known limits
 
 * Stacks of more than about five boxes topple: the solver treats the two
   points of a manifold one at a time. A block solver is planned (day 3).
@@ -73,4 +140,11 @@ change floating point results; do not compare checksums across builds.
   When several balls touch at once (a tight Newton's cradle) the iterated
   answer is not energy conserving and can gain energy. Spaced balls, where
   each impact is a two-body collision, conserve energy exactly.
-* No joints and no sleeping yet (day 2).
+* Joint drift is corrected through a velocity bias, not by moving bodies, so
+  long heavy chains stretch a little while they swing (see Joints). A
+  position-correction pass is planned alongside the block solver (day 3).
+* Joint limits are measured in unwrapped body angles, so a revolute limit
+  cannot span more than one turn.
+* Island building treats every contact between dynamic bodies as a connection,
+  including contacts that carry no load, so a body leaning on a moving one keeps
+  the whole pile awake.
