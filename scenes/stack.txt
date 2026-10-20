@@ -1,0 +1,7 @@
+# Five crates stacked on the ground; they should stay standing.
+title Box stack
+gravity 0 -9.81
+view -4 -1 4 7
+
+box pos=0,-0.5 size=30,1 static friction=0.7 name=ground
+box pos=0,0.5 size=1,1 friction=0.5 repeat=5,0,1 name=crate
