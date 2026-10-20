@@ -620,3 +620,29 @@ TEST(joint_position_pass_beats_velocity_bias_on_a_whipping_chain) {
   CHECK(positional < 0.03);
 }
 
+TEST(joint_zero_position_iterations_falls_back_to_velocity_bias) {
+  World w;
+  w.settings.allowSleeping = false;
+  w.settings.jointPositionIterations = 0;
+  const int pivot = addStatic(w, {0, 5});
+  const int bob = addBall(w, {2, 5}, 0.2);
+  JointDef d = pin(w, JointType::Revolute, pivot, bob, {0, 5});
+  d.localAnchorA = {0.3, 0};  // start with the anchors 0.3 apart
+  const int j = w.addJoint(d);
+  CHECK_NEAR(w.joint(j).positionError(w.bodies()), 0.3, 1e-9);
+  for (int i = 0; i < 120; ++i) w.step();
+  CHECK(w.joint(j).positionError(w.bodies()) < 0.02);  // the bias pulls it together
+}
+
+TEST(joint_position_pass_repairs_a_badly_placed_start) {
+  World w;
+  w.settings.allowSleeping = false;
+  const int pivot = addStatic(w, {0, 5});
+  const int bob = addBall(w, {2, 5}, 0.2);
+  JointDef d = pin(w, JointType::Revolute, pivot, bob, {0, 5});
+  d.localAnchorA = {0.3, 0};
+  const int j = w.addJoint(d);
+  w.step();
+  CHECK(w.joint(j).positionError(w.bodies()) < 0.01);  // one step is enough
+}
+
