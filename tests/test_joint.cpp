@@ -408,3 +408,40 @@ TEST(joint_hanging_load_is_carried_by_the_reaction_impulse) {
   CHECK_NEAR(w.joint(j).reactionImpulse(), expected, expected * 0.02);
 }
 
+TEST(joint_accessors_report_anchors_axis_and_angle) {
+  World w;
+  const int a = addStatic(w, {1, 1});
+  const int b = addBox(w, {4, 1}, 1.0, 1.0);
+  w.body(b).setAngle(0.5);
+  JointDef d;
+  d.type = JointType::Prismatic;
+  d.a = a;
+  d.b = b;
+  d.localAnchorA = {0, 0};
+  d.localAnchorB = {-1, 0};
+  d.localAxisA = {3, 0};  // not unit length: addJoint normalises it
+  d.referenceAngle = 0.2;
+  const int j = w.addJoint(d);
+  const Joint& joint = w.joint(j);
+  CHECK(joint.def().localAxisA == Vec2(1, 0));
+  CHECK(distance(joint.anchorA(w.bodies()), Vec2(1, 1)) < 1e-12);
+  CHECK(distance(joint.anchorB(w.bodies()), w.body(b).toWorld({-1, 0})) < 1e-12);
+  CHECK_NEAR(joint.angle(w.bodies()), 0.5 - 0.2, 1e-12);
+  CHECK(distance(joint.axis(w.bodies()), Vec2(1, 0)) < 1e-12);
+  const double t = dot(joint.axis(w.bodies()), joint.anchorB(w.bodies()) - joint.anchorA(w.bodies()));
+  CHECK_NEAR(joint.translation(w.bodies()), t, 1e-12);
+}
+
+TEST(joint_zero_axis_falls_back_to_x) {
+  World w;
+  const int a = addStatic(w, {0, 0});
+  const int b = addBall(w, {1, 0});
+  JointDef d;
+  d.type = JointType::Prismatic;
+  d.a = a;
+  d.b = b;
+  d.localAxisA = {0, 0};
+  const int j = w.addJoint(d);
+  CHECK(w.joint(j).def().localAxisA == Vec2(1, 0));
+}
+
