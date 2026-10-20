@@ -1,0 +1,126 @@
+#include <sstream>
+
+#include "render.h"
+#include "test.h"
+#include "trace.h"
+
+using namespace orbit;
+
+namespace {
+
+World smallWorld() {
+  World w;
+  BodyDef g;
+  g.position = {0, -0.5};
+  g.isStatic = true;
+  w.addBody(Shape::box(10, 1), g);
+  BodyDef c;
+  c.position = {0, 1};
+  c.name = "ball";
+  w.addBody(Shape::circle(0.5), c);
+  BodyDef b;
+  b.position = {2, 1};
+  w.addBody(Shape::box(1, 1), b);
+  return w;
+}
+
+int countOf(const std::string& text, const std::string& needle) {
+  int n = 0;
+  for (std::size_t pos = text.find(needle); pos != std::string::npos; pos = text.find(needle, pos + 1)) ++n;
+  return n;
+}
+
+}  // namespace
+
+TEST(render_fit_view_contains_all_bodies) {
+  World w = smallWorld();
+  AABB v = fitView(w, 1.0);
+  for (const Body& b : w.bodies()) {
+    AABB a = b.aabb();
+    CHECK(v.contains(a.lo));
+    CHECK(v.contains(a.hi));
+  }
+  CHECK_NEAR(v.lo.x, -6.0, 1e-9);
+  CHECK(fitView(World()).hi.x > 0.0);
+}
+
+TEST(render_svg_has_one_shape_per_body) {
+  World w = smallWorld();
+  std::string svg = renderSvg(w, fitView(w));
+  CHECK(svg.rfind("<svg ", 0) == 0);
+  CHECK(svg.find("</svg>") != std::string::npos);
+  CHECK_EQ(countOf(svg, "<circle"), 1);
+  CHECK_EQ(countOf(svg, "<polygon"), 2);
+  CHECK(svg.find("#6b7280") != std::string::npos);  // static body colour
+}
+
+TEST(render_svg_flips_y_so_up_is_up) {
+  World w;
+  BodyDef hi;
+  hi.position = {0, 4};
+  w.addBody(Shape::circle(0.25), hi);
+  BodyDef lo;
+  lo.position = {0, 0};
+  w.addBody(Shape::circle(0.25), lo);
+  AABB view({-1, -1}, {1, 5});
+  RenderOptions ro;
+  ro.width = 100;
+  std::string svg = renderSvg(w, view, ro);
+  // scale = 50 px per unit: y=4 -> (5-4)*50 = 50, y=0 -> 250
+  CHECK(svg.find("cy=\"50.000\"") != std::string::npos);
+  CHECK(svg.find("cy=\"250.000\"") != std::string::npos);
+  CHECK(svg.find("height=\"300.000\"") != std::string::npos);
+}
+
+TEST(render_svg_options) {
+  World w = smallWorld();
+  for (int i = 0; i < 3; ++i) w.step();
+  RenderOptions ro;
+  ro.showAabbs = true;
+  ro.label = "a<b & \"c\"";
+  std::string svg = renderSvg(w, fitView(w), ro);
+  CHECK(svg.find("a&lt;b &amp; &quot;c&quot;") != std::string::npos);
+  CHECK(countOf(svg, "<rect") == 4);  // background + one box per body
+  ro.showContacts = true;
+  ro.showAabbs = false;
+  World resting = smallWorld();
+  resting.body(1).position.y = 0.49;
+  resting.step();
+  std::string withContacts = renderSvg(resting, fitView(resting), ro);
+  CHECK(withContacts.find("#ef4444") != std::string::npos);
+}
+
+TEST(render_svg_is_deterministic) {
+  World a = smallWorld(), b = smallWorld();
+  for (int i = 0; i < 30; ++i) {
+    a.step();
+    b.step();
+  }
+  CHECK(renderSvg(a, fitView(a)) == renderSvg(b, fitView(b)));
+}
+
+TEST(render_ascii_marks_static_and_dynamic_bodies) {
+  World w = smallWorld();
+  std::string art = renderAscii(w, AABB({-6, -1.5}, {6, 3}), 48, 18);
+  CHECK(art.find('#') != std::string::npos);
+  CHECK(art.find('x') != std::string::npos);  // body id 1 -> 'x'
+  CHECK(art.find('O') != std::string::npos);  // body id 2 -> 'O'
+  int lines = countOf(art, "\n");
+  CHECK_EQ(lines, 18);
+  // ground is at the bottom, ball above it
+  CHECK(art.find('#') > art.find('x'));
+}
+
+TEST(trace_writes_header_and_rows) {
+  World w = smallWorld();
+  std::ostringstream out;
+  CsvTrace trace(out);
+  trace.sample(w);
+  w.step();
+  trace.sample(w);
+  std::string csv = out.str();
+  CHECK(csv.rfind("step,time,id,name,x,y,angle,vx,vy,omega\n", 0) == 0);
+  CHECK_EQ(countOf(csv, "\n"), 1 + 3 + 3);
+  CHECK(csv.find(",ball,") != std::string::npos);
+  CHECK(csv.find("\n1,0.016667,") != std::string::npos);
+}
