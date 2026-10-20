@@ -200,3 +200,37 @@ TEST(cli_events_lists_sensor_overlaps_by_name) {
   CHECK(text.find("step 65: silver2 left counter") != std::string::npos);
 }
 
+TEST(cli_stats_reports_sleepers_joints_and_sensor_events) {
+  CliOptions o;
+  std::string err;
+  std::string scene = scenesDir() + "/pile.txt";
+  CHECK(parse({scene.c_str(), "--steps", "500", "--stats"}, o, err));
+  std::ostringstream out, errs;
+  CHECK_EQ(runCli(o, out, errs), 0);
+  CHECK(out.str().find("sleeping 17 of 17 dynamic bodies, 0 joints") != std::string::npos);
+
+  CliOptions j;
+  std::string rope = scenesDir() + "/rope.txt";
+  CHECK(parse({rope.c_str(), "--steps", "60", "--stats"}, j, err));
+  std::ostringstream out2, errs2;
+  CHECK_EQ(runCli(j, out2, errs2), 0);
+  CHECK(out2.str().find("13 joints (worst error") != std::string::npos);
+}
+
+TEST(cli_no_joints_leaves_joint_markers_out_of_frames) {
+  std::string dir = tempDir("nojoints");
+  std::string scene = scenesDir() + "/pendulums.txt";
+  for (bool hide : {false, true}) {
+    std::string frames = dir + (hide ? "/hidden" : "/shown");
+    CliOptions o;
+    std::string err;
+    CHECK(hide ? parse({scene.c_str(), "--steps", "1", "--out", frames.c_str(), "--no-joints"}, o, err)
+               : parse({scene.c_str(), "--steps", "1", "--out", frames.c_str()}, o, err));
+    std::ostringstream out, errs;
+    CHECK_EQ(runCli(o, out, errs), 0);
+    std::ifstream f(frames + "/frame_00001.svg");
+    std::string svg((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    CHECK((svg.find("r=\"4\"") != std::string::npos) == !hide);
+  }
+}
+
