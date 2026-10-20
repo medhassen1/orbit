@@ -77,3 +77,18 @@ TEST(broadphase_skips_pairs_the_filter_forbids) {
   CHECK(findPairs(bodies).size() == 1);
 }
 
+TEST(broadphase_skips_pairs_of_sleeping_bodies) {
+  std::vector<Body> bodies{circleAt(0, 0), circleAt(0.5, 0)};
+  bodies[0].awake = false;
+  CHECK(findPairs(bodies).size() == 1);  // one awake side is enough
+  bodies[1].awake = false;
+  CHECK(findPairs(bodies).empty());
+  CHECK(findPairsBruteForce(bodies).empty());
+}
+
+TEST(broadphase_skips_sleeper_against_static_ground) {
+  std::vector<Body> bodies{circleAt(0, 0, 0.5, true), circleAt(0.5, 0)};
+  bodies[1].awake = false;
+  CHECK(findPairs(bodies).empty());
+}
+
