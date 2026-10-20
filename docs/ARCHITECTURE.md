@@ -69,4 +69,8 @@ change floating point results; do not compare checksums across builds.
 * Fast bodies can overlap before the first contact is seen, so a restitution-1
   ball slightly gains energy on each bounce. Continuous collision detection is
   planned (day 3).
+* Restitution is computed per contact from the velocities before the solve.
+  When several balls touch at once (a tight Newton's cradle) the iterated
+  answer is not energy conserving and can gain energy. Spaced balls, where
+  each impact is a two-body collision, conserve energy exactly.
 * No joints and no sleeping yet (day 2).
