@@ -98,3 +98,38 @@ TEST(scene_sensor_filter_and_sleep_options) {
   CHECK(!t.world.settings.allowSleeping);
 }
 
+TEST(scene_joint_errors_name_the_line_and_problem) {
+  CHECK(contains(parseError(std::string(kBase) + "joint revolute a=hook b=nope anchor=0,0\n"), "unknown body 'nope'"));
+  CHECK(contains(parseError(std::string(kBase) + "joint revolute a=hook anchor=0,0\n"), "needs b=BODY"));
+  CHECK(contains(parseError(std::string(kBase) + "joint revolute a=hook b=hook anchor=0,0\n"), "two different bodies"));
+  CHECK(contains(parseError(std::string(kBase) + "joint hinge a=hook b=ball anchor=0,0\n"), "unknown joint type 'hinge'"));
+  CHECK(contains(parseError(std::string(kBase) + "joint revolute a=hook b=ball\n"), "needs anchor=x,y"));
+  CHECK(contains(parseError(std::string(kBase) + "joint prismatic a=hook b=ball anchor=0,0\n"), "needs axis=x,y"));
+  CHECK(contains(parseError(std::string(kBase) + "joint prismatic a=hook b=ball anchor=0,0 axis=0,0\n"), "zero vector"));
+  CHECK(contains(parseError(std::string(kBase) + "joint revolute a=hook b=ball anchor=0,0 limit=5,1\n"), "must not exceed"));
+  CHECK(contains(parseError(std::string(kBase) + "joint weld a=hook b=ball anchor=0,0 limit=0,1\n"), "revolute and prismatic"));
+  CHECK(contains(parseError(std::string(kBase) + "joint revolute a=hook b=ball anchor=0,0 rope\n"), "only applies to distance"));
+  CHECK(contains(parseError(std::string(kBase) + "joint distance a=hook b=ball anchor_a=0,0 anchor_b=1,0 rope frequency=2\n"), "rope cannot also be a spring"));
+  CHECK(contains(parseError(std::string(kBase) + "joint revolute a=hook b=ball anchor=0,0 colour=red\n"), "unknown joint option 'colour'"));
+  CHECK(contains(parseError(std::string(kBase) + "joint revolute a=hook b=ball anchor=0,0 motor=1\n"), "motor expects"));
+  CHECK(contains(parseError(std::string(kBase) + "\njoint revolute a=hook b=ball\n"), "line 4"));
+}
+
+TEST(scene_rejects_duplicate_body_names_and_bad_masks) {
+  CHECK(contains(parseError("circle radius=1 name=x\ncircle radius=1 name=x\n"), "already used"));
+  CHECK(contains(parseError("circle radius=1 mask=banana\n"), "invalid mask"));
+  CHECK(contains(parseError("circle radius=1 category=-1\n"), "invalid category"));
+  CHECK(contains(parseError("circle radius=1 group=1.5\n"), "whole number"));
+}
+
+TEST(scene_repeat_names_work_as_joint_targets) {
+  Scene s = parseScene(
+      "box pos=0,5 size=0.2,0.2 static name=hook\n"
+      "box pos=1,5 size=1,0.2 repeat=3,1,0 name=link\n"
+      "joint revolute a=hook b=link0 anchor=0.5,5\n"
+      "joint revolute a=link0 b=link1 anchor=1.5,5\n"
+      "joint revolute a=link1 b=link2 anchor=2.5,5\n");
+  CHECK(s.world.joints().size() == 3);
+  CHECK(s.world.joint(2).def().b == 3);
+}
+
