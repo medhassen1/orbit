@@ -106,3 +106,27 @@ TEST(body_defaults_for_filter_sensor_and_sleep) {
   CHECK(b.filter.group == 0);
 }
 
+TEST(body_create_copies_filter_sensor_and_sleep_flags) {
+  BodyDef d;
+  d.sensor = true;
+  d.allowSleep = false;
+  d.filter = {0x8, 0x3, -4};
+  Body b = Body::create(Shape::box(1, 1), d);
+  CHECK(b.sensor && !b.allowSleep);
+  CHECK(b.filter.category == 0x8u && b.filter.mask == 0x3u && b.filter.group == -4);
+}
+
+TEST(body_local_world_conversion_round_trips) {
+  BodyDef d;
+  d.position = {3, -2};
+  d.angle = 0.7;
+  Body b = Body::create(Shape::box(2, 1), d);
+  const Vec2 p{5.5, 1.25};
+  CHECK(distance(b.toWorld(b.toLocal(p)), p) < 1e-12);
+  CHECK(distance(b.toLocal(b.position), Vec2(0, 0)) < 1e-12);
+  // The local x axis points along the body's heading.
+  const Vec2 tip = b.toWorld({1, 0});
+  CHECK_NEAR(tip.x, 3 + std::cos(0.7), 1e-12);
+  CHECK_NEAR(tip.y, -2 + std::sin(0.7), 1e-12);
+}
+
