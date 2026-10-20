@@ -274,3 +274,16 @@ TEST(world_free_spinning_body_keeps_its_spin) {
   CHECK_NEAR(w.body(id).position.x, 2.0, 1e-9);
   CHECK_NEAR(w.body(id).position.y, 4.0, 1e-9);
 }
+
+TEST(world_torque_gives_constant_angular_acceleration) {
+  World w;
+  w.settings.gravity = {0, 0};
+  w.settings.dt = 0.01;
+  int id = w.addBody(Shape::box(1, 1), BodyDef{});
+  double inertia = w.body(id).inertia;
+  for (int i = 0; i < 100; ++i) {
+    w.body(id).applyTorque(0.5);
+    w.step();
+  }
+  CHECK_NEAR(w.body(id).angularVelocity, 0.5 / inertia * 1.0, 1e-9);
+}
