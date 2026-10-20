@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640.000" height="457.143" viewBox="0 0 640.000 457.143">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="-45.714,457.143 685.714,457.143 685.714,411.429 -45.714,411.429" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="-45.714,457.143 0.000,457.143 0.000,0.000 -45.714,0.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="640.000,457.143 685.714,457.143 685.714,0.000 640.000,0.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="191.913,411.446 228.485,411.429 228.467,374.857 191.896,374.875" fill="hsl(51,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="229.953,411.432 266.525,411.429 266.521,374.857 229.950,374.860" fill="hsl(188,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="267.908,411.436 304.479,411.429 304.472,374.857 267.900,374.865" fill="hsl(325,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="305.184,411.430 341.756,411.429 341.754,374.857 305.183,374.859" fill="hsl(102,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="343.255,411.429 379.826,411.429 379.826,374.857 343.254,374.857" fill="hsl(239,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="379.947,411.430 416.518,411.429 416.517,374.857 379.945,374.858" fill="hsl(16,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="417.338,411.429 453.909,411.429 453.909,374.857 417.338,374.857" fill="hsl(153,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="213.281,374.863 249.852,374.859 249.848,338.288 213.277,338.292" fill="hsl(290,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="251.628,374.861 288.199,374.867 288.205,338.296 251.633,338.290" fill="hsl(67,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="290.937,374.860 327.509,374.863 327.512,338.292 290.940,338.289" fill="hsl(204,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="328.922,374.859 365.494,374.858 365.492,338.286 328.921,338.288" fill="hsl(341,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="365.513,374.863 402.085,374.858 402.081,338.287 365.509,338.291" fill="hsl(118,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="239.752,338.288 276.323,338.295 276.329,301.723 239.758,301.717" fill="hsl(255,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="278.094,338.295 314.665,338.291 314.661,301.719 278.090,301.723" fill="hsl(32,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="316.319,338.293 352.891,338.289 352.887,301.718 316.316,301.722" fill="hsl(169,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<circle cx="109.714" cy="393.143" r="18.286" fill="hsl(306,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="109.714" y1="393.143" x2="128.000" y2="393.143" stroke="#0f172a" stroke-width="1.5"/>
+<circle cx="150.857" cy="393.143" r="18.286" fill="hsl(83,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="150.857" y1="393.143" x2="169.143" y2="393.143" stroke="#0f172a" stroke-width="1.5"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Pile  step 400</text>
+</svg>

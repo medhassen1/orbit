@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720.000" height="405.000" viewBox="0 0 720.000 405.000">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="-90.000,405.000 810.000,405.000 810.000,360.000 -90.000,360.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="263.250,299.250 276.750,299.250 276.750,285.750 263.250,285.750" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="474.750,303.750 515.250,303.750 515.250,281.250 474.750,281.250" fill="hsl(274,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="578.250,141.750 591.750,141.750 591.750,128.250 578.250,128.250" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="567.000,232.912 603.000,232.912 603.000,196.912 567.000,196.912" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="135.000" y1="292.500" x2="495.000" y2="292.500" stroke="#fde68a" stroke-width="1.000" stroke-dasharray="5 4"/>
+<rect x="491.500" y="289.000" width="7" height="7" fill="none" stroke="#fde68a" stroke-width="1.5"/>
+<line x1="585.000" y1="67.500" x2="585.000" y2="292.500" stroke="#fde68a" stroke-width="1.000" stroke-dasharray="5 4"/>
+<rect x="581.500" y="121.412" width="7" height="7" fill="none" stroke="#fde68a" stroke-width="1.5"/>
+<line x1="585.000" y1="135.000" x2="590.400" y2="139.995" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="590.400" y1="139.995" x2="579.600" y2="144.989" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="579.600" y1="144.989" x2="590.400" y2="149.984" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="590.400" y1="149.984" x2="579.600" y2="154.978" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="579.600" y1="154.978" x2="590.400" y2="159.973" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="590.400" y1="159.973" x2="579.600" y2="164.967" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="579.600" y1="164.967" x2="590.400" y2="169.962" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="590.400" y1="169.962" x2="579.600" y2="174.956" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="579.600" y1="174.956" x2="590.400" y2="179.951" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="590.400" y1="179.951" x2="579.600" y2="184.945" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="579.600" y1="184.945" x2="590.400" y2="189.940" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="590.400" y1="189.940" x2="579.600" y2="194.934" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="579.600" y1="194.934" x2="590.400" y2="199.929" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="590.400" y1="199.929" x2="579.600" y2="204.923" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="579.600" y1="204.923" x2="590.400" y2="209.918" stroke="#fde68a" stroke-width="1.500"/>
+<line x1="590.400" y1="209.918" x2="585.000" y2="214.912" stroke="#fde68a" stroke-width="1.500"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Slider  step 200</text>
+</svg>
