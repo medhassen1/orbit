@@ -1,0 +1,9 @@
+# A crate and a ball roll down a ramp; the crate is slowed by friction.
+title Ramp
+gravity 0 -9.81
+view -8 -3 12 8
+
+box pos=0,-0.5 size=40,1 static friction=0.6 name=ground
+box pos=-2,2.2 size=12,0.5 angle=-20 static friction=0.5 name=ramp
+box pos=-5.6,4.2 size=1,1 angle=-20 friction=0.5 name=crate
+circle pos=-3.2,4.0 radius=0.5 friction=0.5 restitution=0.3 name=ball
