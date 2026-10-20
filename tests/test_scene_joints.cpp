@@ -86,3 +86,15 @@ TEST(scene_joint_reference_angle_is_the_load_time_pose) {
   CHECK(s.world.joint(0).positionError(s.world.bodies()) < 1e-12);
 }
 
+TEST(scene_sensor_filter_and_sleep_options) {
+  Scene s = parseScene("circle pos=0,0 radius=1 sensor category=4 mask=0x3 group=-2 nosleep\n");
+  const Body& b = s.world.body(0);
+  CHECK(b.sensor);
+  CHECK(!b.allowSleep);
+  CHECK_EQ(static_cast<int>(b.filter.category), 4);
+  CHECK_EQ(static_cast<int>(b.filter.mask), 3);
+  CHECK_EQ(b.filter.group, -2);
+  Scene t = parseScene("sleeping off\n");
+  CHECK(!t.world.settings.allowSleeping);
+}
+
