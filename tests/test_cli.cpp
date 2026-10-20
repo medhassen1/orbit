@@ -135,3 +135,45 @@ TEST(cli_dt_override_changes_simulated_time) {
   CHECK_EQ(runCli(o, out, errs), 0);
   CHECK(out.str().find("(1 s)") != std::string::npos);
 }
+
+TEST(cli_parses_html_and_preview_options) {
+  CliOptions o;
+  std::string err;
+  CHECK(parse({"s.txt", "--html", "play.html", "--fps", "24", "--cols", "40", "--rows", "10", "--aabbs"}, o, err));
+  CHECK(o.htmlPath == "play.html");
+  CHECK_EQ(o.fps, 24);
+  CHECK_EQ(o.cols, 40);
+  CHECK_EQ(o.rows, 10);
+  CHECK(o.aabbs);
+  CliOptions bad;
+  CHECK(!parse({"s.txt", "--cols", "1000"}, bad, err));
+  CliOptions bad2;
+  CHECK(!parse({"s.txt", "--fps", "0"}, bad2, err));
+}
+
+TEST(cli_writes_html_player_and_sized_ascii) {
+  std::string dir = tempDir("html");
+  std::string scene = scenesDir() + "/bounce.txt";
+  std::string html = dir + "/play.html";
+  CliOptions o;
+  std::string err;
+  CHECK(parse({scene.c_str(), "--steps", "10", "--every", "5", "--html", html.c_str(), "--ascii", "--cols", "20", "--rows", "5"}, o,
+              err));
+  std::ostringstream out, errs;
+  CHECK_EQ(runCli(o, out, errs), 0);
+  CHECK(out.str().find("wrote HTML player with 3 frames") != std::string::npos);
+  std::ifstream f(html);
+  std::stringstream content;
+  content << f.rdbuf();
+  CHECK(content.str().find("const frames = [") != std::string::npos);
+  CHECK(content.str().find("<circle") != std::string::npos);
+  // 20 columns x 5 rows of ASCII art follow the summary lines
+  std::string text = out.str();
+  std::size_t art = text.rfind("\n", text.size() - 2);
+  CHECK(text.size() - art - 2 == 20);
+
+  CliOptions unwritable;
+  CHECK(parse({scene.c_str(), "--steps", "1", "--html", "/no/such/dir/x.html"}, unwritable, err));
+  std::ostringstream e2;
+  CHECK_EQ(runCli(unwritable, out, e2), 1);
+}
