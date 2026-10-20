@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720.000" height="168.000" viewBox="0 0 720.000 168.000">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="-144.000,168.000 816.000,168.000 816.000,144.000 -144.000,144.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="240.000,144.000 264.000,144.000 252.000,140.640" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="312.000,144.000 336.000,144.000 324.000,140.640" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="408.000,144.000 624.000,144.000 624.000,129.600 504.000,129.600" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="672.000,144.000 696.000,144.000 696.000,96.000 672.000,96.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="536.997,114.002 589.797,113.998 589.796,101.998 536.996,102.002" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<circle cx="544.212" cy="120.000" r="9.600" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="544.212" y1="120.000" x2="534.615" y2="120.235" stroke="#0f172a" stroke-width="1.5"/>
+<circle cx="582.591" cy="120.000" r="9.600" fill="hsl(239,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="582.591" y1="120.000" x2="573.579" y2="116.693" stroke="#0f172a" stroke-width="1.5"/>
+<circle cx="544.198" cy="120.001" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="582.598" cy="119.998" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Car  step 230</text>
+</svg>
