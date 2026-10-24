@@ -154,6 +154,11 @@ struct Constraint {
   double friction;
   int count;
   ContactPoint points[2];
+  // Two-point normal block: K is the effective mass matrix of both normal rows
+  // and invK its inverse. Used only when K is well conditioned.
+  bool block = false;
+  double k11 = 0.0, k12 = 0.0, k22 = 0.0;
+  double inv11 = 0.0, inv12 = 0.0, inv22 = 0.0;
 };
 
 double effectiveMass(const Body& a, const Body& b, Vec2 rA, Vec2 rB, Vec2 dir) {
@@ -219,6 +224,64 @@ void warmStartConstraint(Constraint& c, const Manifold& m, const std::map<std::p
   }
 }
 
+// Builds the 2x2 effective mass matrix of a two-point contact. When the two rows
+// are nearly parallel (K close to singular) the block is skipped and the points
+// are solved one at a time, which is stable in that case.
+void prepareBlock(Constraint& c) {
+  const Body& A = *c.a;
+  const Body& B = *c.b;
+  const ContactPoint& p0 = c.points[0];
+  const ContactPoint& p1 = c.points[1];
+  const double rn1A = cross(p0.rA, c.normal), rn1B = cross(p0.rB, c.normal);
+  const double rn2A = cross(p1.rA, c.normal), rn2B = cross(p1.rB, c.normal);
+  const double mass = A.invMass + B.invMass;
+  c.k11 = mass + A.invInertia * rn1A * rn1A + B.invInertia * rn1B * rn1B;
+  c.k22 = mass + A.invInertia * rn2A * rn2A + B.invInertia * rn2B * rn2B;
+  c.k12 = mass + A.invInertia * rn1A * rn2A + B.invInertia * rn1B * rn2B;
+  const double det = c.k11 * c.k22 - c.k12 * c.k12;
+  constexpr double kMaxConditionNumber = 1000.0;
+  if (c.k11 * c.k11 < kMaxConditionNumber * det) {
+    const double invDet = 1.0 / det;
+    c.inv11 = c.k22 * invDet;
+    c.inv22 = c.k11 * invDet;
+    c.inv12 = -c.k12 * invDet;
+    c.block = true;
+  }
+}
+
+// Solves both normal rows of a face contact at once. Each row needs a
+// non-negative impulse that leaves its normal velocity at or above its target,
+// with complementarity (an impulse is only applied while the row is active).
+// With two rows there are four cases: both active, either one alone, or neither.
+void solveNormalBlock(Constraint& c) {
+  ContactPoint& p0 = c.points[0];
+  ContactPoint& p1 = c.points[1];
+  const double a0 = p0.normalImpulse, a1 = p1.normalImpulse;
+  // Excess velocity over the target, with the effect of the impulses already applied removed.
+  const double b0 = dot(relativeVelocity(c, p0), c.normal) - p0.target - (c.k11 * a0 + c.k12 * a1);
+  const double b1 = dot(relativeVelocity(c, p1), c.normal) - p1.target - (c.k12 * a0 + c.k22 * a1);
+
+  double x0 = -(c.inv11 * b0 + c.inv12 * b1);
+  double x1 = -(c.inv12 * b0 + c.inv22 * b1);
+  if (!(x0 >= 0.0 && x1 >= 0.0)) {
+    x0 = -b0 / c.k11;  // only row 0 active
+    x1 = 0.0;
+    if (!(x0 >= 0.0 && c.k12 * x0 + b1 >= 0.0)) {
+      x0 = 0.0;  // only row 1 active
+      x1 = -b1 / c.k22;
+      if (!(x1 >= 0.0 && c.k12 * x1 + b0 >= 0.0)) {
+        x0 = 0.0;  // neither active
+        x1 = 0.0;
+        if (!(b0 >= 0.0 && b1 >= 0.0)) return;  // no consistent case: leave the impulses alone
+      }
+    }
+  }
+  applyImpulse(c, p0, c.normal * (x0 - a0));
+  applyImpulse(c, p1, c.normal * (x1 - a1));
+  p0.normalImpulse = x0;
+  p1.normalImpulse = x1;
+}
+
 }  // namespace
 
 void World::solveVelocities() {
@@ -251,6 +314,7 @@ void World::solveVelocities() {
       else if (pen < 0.0) p.target = pen / settings.dt;  // speculative: may close the gap, not cross it
       else p.target = push;
     }
+    if (settings.blockSolver && c.count == 2) prepareBlock(c);
     if (settings.warmStarting) warmStartConstraint(c, m, cache_, settings.warmStartDistance);
     constraints.push_back(c);
   }
@@ -282,10 +346,9 @@ void World::solveVelocities() {
   for (int it = 0; it < settings.iterations; ++it) {
     for (Joint& j : joints_) j.solve();  // joints first: contacts are the softer requirement
     for (Constraint& c : constraints) {
+      // Friction first: the normal constraint matters more and runs last.
       for (int i = 0; i < c.count; ++i) {
         ContactPoint& p = c.points[i];
-
-        // Friction first: the normal constraint matters more and runs last.
         const double vt = dot(relativeVelocity(c, p), c.tangent);
         double lambdaT = -p.tangentMass * vt;
         const double maxFriction = c.friction * p.normalImpulse;
@@ -293,7 +356,13 @@ void World::solveVelocities() {
         lambdaT = newT - p.tangentImpulse;
         p.tangentImpulse = newT;
         applyImpulse(c, p, c.tangent * lambdaT);
-
+      }
+      if (c.block) {
+        solveNormalBlock(c);
+        continue;
+      }
+      for (int i = 0; i < c.count; ++i) {
+        ContactPoint& p = c.points[i];
         const double vn = dot(relativeVelocity(c, p), c.normal);
         double lambdaN = p.normalMass * (p.target - vn);
         const double newN = std::max(p.normalImpulse + lambdaN, 0.0);
