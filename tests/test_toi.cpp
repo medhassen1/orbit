@@ -83,10 +83,33 @@ TEST(motion_parallel_to_a_surface_is_not_a_hit) {
   CHECK(!toi.hit);
 }
 
-TEST(starting_in_contact_reports_no_sweep_event) {
+TEST(a_touching_pair_moving_apart_or_sliding_is_not_a_sweep_event) {
   const Shape floor = Shape::box(100, 1);
-  const TimeOfImpact toi = timeOfImpact(Shape::circle(0.5), moving({0, 1.0}, {0, -50}), floor, still({0, 0}));
-  CHECK(!toi.hit);
+  const Shape ball = Shape::circle(0.5);
+  CHECK(!timeOfImpact(ball, moving({0, 1.0}, {0, 50}), floor, still({0, 0})).hit);
+  CHECK(!timeOfImpact(ball, moving({0, 1.0}, {200, 0}), floor, still({0, 0})).hit);
+  CHECK(!timeOfImpact(ball, moving({0, 1.0}, {0, 0}, 300.0), floor, still({0, 0})).hit);  // a wheel spinning in place
+}
+
+TEST(a_touching_pair_driven_into_each_other_stops_before_sinking_in) {
+  const Shape floor = Shape::box(100, 1);
+  const Shape ball = Shape::circle(0.5);
+  const TimeOfImpact toi = timeOfImpact(ball, moving({0, 1.0}, {0, -50}), floor, still({0, 0}));
+  CHECK(toi.hit);
+  CHECK(toi.t < 0.1);  // it may sink no further than the allowance, which is tiny against 0.83 m of travel
+}
+
+TEST(a_bar_swinging_into_a_thin_wall_is_stopped_by_the_sweep) {
+  const Shape wall = Shape::box(0.05, 40);
+  const Shape bar = Shape::box(2, 0.1);
+  // Starts upright and turns 2 rad in one step, so it lies flat across the wall at some point.
+  Sweep spin = moving({9.0, 0}, {0, 0}, 120.0);
+  spin.angle = kPi / 2.0;
+  const TimeOfImpact toi = timeOfImpact(bar, spin, wall, still({10, 0}));
+  CHECK(toi.hit);
+  CHECK(toi.t > 0.0 && toi.t < 1.0);
+  spin.position = {8.0, 0};  // too far away for the bar to reach
+  CHECK(!timeOfImpact(bar, spin, wall, still({10, 0})).hit);
 }
 
 TEST(fast_box_hits_a_box) {
