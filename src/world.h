@@ -21,6 +21,8 @@ struct WorldSettings {
   int substeps = 1;              // each step is split into this many smaller ones; stiffer stacks and joints, costs proportionally more
   double slop = 0.005;           // penetration tolerated before correction
   double baumgarte = 0.2;        // fraction of overlap removed per step via velocity
+  double contactHertz = 0.0;     // soft contacts: natural frequency of the contact spring in Hz (0: rigid contacts using baumgarte)
+  double contactDamping = 1.0;   // damping ratio of soft contacts; 1 is critical
   double maxPushVelocity = 3.0;  // cap on the separating velocity from that correction
   double restitutionThreshold = 1.0;  // impacts slower than this do not bounce
   // false: all impacts of a step are resolved together, which is stable and keeps

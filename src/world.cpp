@@ -147,6 +147,8 @@ struct ContactPoint {
   bool bouncing = false;  // this point is an impact that returns speed through restitution
   double restTarget = 0.0;      // target velocity ignoring restitution: push-out, or closing a speculative gap
   double gravityShift = 0.0;    // add to the normal velocity to get its value at the moment of impact
+  double massScale = 1.0;       // soft contacts: fraction of the rigid impulse applied each pass
+  double impulseScale = 0.0;    // soft contacts: how strongly the accumulated impulse is relaxed each pass
 };
 
 struct Constraint {
@@ -360,12 +362,29 @@ void World::solveVelocities() {
                                    settings.maxPushVelocity);
       const double pen = m.contacts[i].penetration;
       p.restTarget = pen < 0.0 ? pen / settings.dt : push;  // speculative: may close the gap, not cross it
+      if (settings.contactHertz > 0.0 && pen > 0.0) {
+        // Soft contact: treat the overlap as a damped spring instead of a hard
+        // constraint. Gentler on tall stacks and big mass ratios, at the cost of some sag.
+        const double h = settings.dt;
+        const double omega = 2.0 * kPi * settings.contactHertz;
+        const double a1 = 2.0 * settings.contactDamping + h * omega;
+        const double a2 = h * omega * a1;
+        const double a3 = 1.0 / (1.0 + a2);
+        p.massScale = a2 * a3;
+        p.impulseScale = a3;
+        p.restTarget = std::min(omega / a1 * std::max(pen - settings.slop, 0.0), settings.maxPushVelocity);
+      }
       const bool sequential = settings.sequentialImpacts && m.count == 1;
       p.bouncing = bounce > 0.0 && !sequential;
-      if (p.bouncing) p.target = std::max(bounce, push);
-      else p.target = p.restTarget;
+      if (p.bouncing) {
+        p.target = std::max(bounce, push);
+        p.massScale = 1.0;  // an impact is always solved rigidly
+        p.impulseScale = 0.0;
+      } else {
+        p.target = p.restTarget;
+      }
     }
-    if (settings.blockSolver && c.count == 2) prepareBlock(c);
+    if (settings.blockSolver && settings.contactHertz <= 0.0 && c.count == 2) prepareBlock(c);
     if (settings.warmStarting) warmStartConstraint(c, m, cache_, settings.warmStartDistance);
     constraints.push_back(c);
   }
@@ -423,7 +442,7 @@ void World::solveVelocities() {
       for (int i = 0; i < c.count; ++i) {
         ContactPoint& p = c.points[i];
         const double vn = dot(relativeVelocity(c, p), c.normal);
-        double lambdaN = p.normalMass * (p.target - vn);
+        double lambdaN = p.massScale * p.normalMass * (p.target - vn) - p.impulseScale * p.normalImpulse;
         const double newN = std::max(p.normalImpulse + lambdaN, 0.0);
         lambdaN = newN - p.normalImpulse;
         p.normalImpulse = newN;
