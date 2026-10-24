@@ -17,6 +17,7 @@ struct WorldSettings {
   Vec2 gravity{0.0, -9.81};
   double dt = 1.0 / 60.0;
   int iterations = 20;           // sequential-impulse passes per step (per substep)
+  double solverTolerance = 0.0;  // stop iterating once no contact impulse changes by more than this (0: always run every pass)
   int substeps = 1;              // each step is split into this many smaller ones; stiffer stacks and joints, costs proportionally more
   double slop = 0.005;           // penetration tolerated before correction
   double baumgarte = 0.2;        // fraction of overlap removed per step via velocity
@@ -72,6 +73,8 @@ struct StepStats {
   int islands = 0;   // groups of awake bodies connected by contacts or joints
   int ccdBodies = 0; // bodies fast enough to be swept this step
   int ccdHits = 0;   // swept bodies stopped short of an obstacle
+  int solverIterations = 0;     // contact passes the velocity solver ran in the last (sub)step
+  double solverResidual = 0.0;  // largest contact impulse change in its final pass; near zero means it converged
 };
 
 class World {

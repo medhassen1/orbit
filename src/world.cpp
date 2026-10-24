@@ -257,7 +257,7 @@ void prepareBlock(Constraint& c) {
 // non-negative impulse that leaves its normal velocity at or above its target,
 // with complementarity (an impulse is only applied while the row is active).
 // With two rows there are four cases: both active, either one alone, or neither.
-void solveNormalBlock(Constraint& c) {
+double solveNormalBlock(Constraint& c) {
   ContactPoint& p0 = c.points[0];
   ContactPoint& p1 = c.points[1];
   const double a0 = p0.normalImpulse, a1 = p1.normalImpulse;
@@ -276,7 +276,7 @@ void solveNormalBlock(Constraint& c) {
       if (!(x1 >= 0.0 && c.k12 * x1 + b0 >= 0.0)) {
         x0 = 0.0;  // neither active
         x1 = 0.0;
-        if (!(b0 >= 0.0 && b1 >= 0.0)) return;  // no consistent case: leave the impulses alone
+        if (!(b0 >= 0.0 && b1 >= 0.0)) return 0.0;  // no consistent case: leave the impulses alone
       }
     }
   }
@@ -284,6 +284,7 @@ void solveNormalBlock(Constraint& c) {
   applyImpulse(c, p1, c.normal * (x1 - a1));
   p0.normalImpulse = x0;
   p1.normalImpulse = x1;
+  return std::max(std::fabs(x0 - a0), std::fabs(x1 - a1));
 }
 
 // Resolves single-point impacts one at a time, strongest first. Each impact swaps
@@ -395,7 +396,12 @@ void World::solveVelocities() {
 
   if (settings.sequentialImpacts) resolveSequentialImpacts(constraints, settings.restitutionThreshold);
 
-  for (int it = 0; it < settings.iterations; ++it) {
+  int passes = 0;
+  double residual = 0.0;
+  const bool anythingToSolve = !constraints.empty() || !joints_.empty();
+  for (int it = 0; anythingToSolve && it < settings.iterations; ++it) {
+    ++passes;
+    residual = 0.0;
     for (Joint& j : joints_) j.solve();  // joints first: contacts are the softer requirement
     for (Constraint& c : constraints) {
       // Friction first: the normal constraint matters more and runs last.
@@ -408,9 +414,10 @@ void World::solveVelocities() {
         lambdaT = newT - p.tangentImpulse;
         p.tangentImpulse = newT;
         applyImpulse(c, p, c.tangent * lambdaT);
+        residual = std::max(residual, std::fabs(lambdaT));
       }
       if (c.block) {
-        solveNormalBlock(c);
+        residual = std::max(residual, solveNormalBlock(c));
         continue;
       }
       for (int i = 0; i < c.count; ++i) {
@@ -421,9 +428,14 @@ void World::solveVelocities() {
         lambdaN = newN - p.normalImpulse;
         p.normalImpulse = newN;
         applyImpulse(c, p, c.normal * lambdaN);
+        residual = std::max(residual, std::fabs(lambdaN));
       }
     }
+    // Joint passes do not report a residual, so a world with joints always runs every pass.
+    if (settings.solverTolerance > 0.0 && joints_.empty() && residual <= settings.solverTolerance) break;
   }
+  stats_.solverIterations = passes;
+  stats_.solverResidual = residual;
 
   // Remember the accumulated impulses so the next step can start from them,
   // except where an impact happened. Those impulses are not a steady support
