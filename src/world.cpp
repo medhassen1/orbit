@@ -305,7 +305,19 @@ void World::solveVelocities() {
       p.normalMass = effectiveMass(*c.a, *c.b, p.rA, p.rB, c.normal);
       p.tangentMass = effectiveMass(*c.a, *c.b, p.rA, p.rB, c.tangent);
       const double vn = dot(relativeVelocity(c, p), c.normal);
-      const double bounce = vn < -settings.restitutionThreshold ? -e * vn : 0.0;
+      // Gravity was already added to the velocities this step, but a body that
+      // reaches the surface part way through the step only fell for part of it.
+      // Judge the impact by the velocity at the moment of contact, or restitution
+      // 1 returns more speed than the body arrived with.
+      const double gravityDv = settings.dt * dot(settings.gravity, c.normal) *
+                               ((c.b->isDynamic() ? 1.0 : 0.0) - (c.a->isDynamic() ? 1.0 : 0.0));
+      const double vnBefore = vn - gravityDv;
+      double impactFraction = 0.0;  // how far into the step the impact happens
+      if (m.contacts[i].penetration < 0.0 && vnBefore < -kEpsilon) {
+        impactFraction = std::min(1.0, -m.contacts[i].penetration / (-vnBefore * settings.dt));
+      }
+      const double vnImpact = vnBefore + gravityDv * impactFraction;
+      const double bounce = vnImpact < -settings.restitutionThreshold ? -e * vnImpact : 0.0;
       // Baumgarte: turn leftover overlap into a bounded separating velocity.
       const double push = std::min(settings.baumgarte / settings.dt * std::max(m.contacts[i].penetration - settings.slop, 0.0),
                                    settings.maxPushVelocity);
