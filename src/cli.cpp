@@ -199,6 +199,8 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   int frames = 0;
   long maxContacts = 0;
   double worstJoint = 0.0;
+  long passes = 0, ccdBodies = 0, ccdHits = 0;
+  double worstResidual = 0.0;
 
   auto emit = [&](int step) {
     if (trace) trace->sample(world);
@@ -217,6 +219,10 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   for (int step = 1; step <= o.steps; ++step) {
     world.step();
     maxContacts = std::max<long>(maxContacts, world.stats().contacts);
+    passes += world.stats().solverIterations;
+    ccdBodies += world.stats().ccdBodies;
+    ccdHits += world.stats().ccdHits;
+    worstResidual = std::max(worstResidual, world.stats().solverResidual);
     for (const Joint& j : world.joints()) worstJoint = std::max(worstJoint, j.positionError(world.bodies()));
     if (step % o.every == 0 || step == o.steps) emit(step);
   }
@@ -241,6 +247,10 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
     for (const Body& b : world.bodies()) movable += b.isDynamic() ? 1 : 0;
     std::snprintf(buf, sizeof buf, "sleeping %d of %zu dynamic bodies, %zu joints (worst error %.4f m), %zu sensor events\n",
                   world.sleepingCount(), movable, world.joints().size(), worstJoint, world.eventLog().size());
+    out << buf;
+    const double avgPasses = o.steps > 0 ? static_cast<double>(passes) / o.steps : 0.0;
+    std::snprintf(buf, sizeof buf, "solver %.1f passes per step (worst residual %.2g), %ld swept body-steps, %ld stopped short\n", avgPasses,
+                  worstResidual, ccdBodies, ccdHits);
     out << buf;
   }
   if (o.events) {
