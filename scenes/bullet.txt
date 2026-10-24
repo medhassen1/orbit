@@ -1,0 +1,11 @@
+# Fast shots at thin obstacles. The shots move 10 to 20 m per step; without
+# sweeping they would pass straight through. The top one is stopped by a 5 cm wall;
+# the bottom one is a bullet and meets a light plate that is free to move.
+title Bullets
+gravity 0 0
+view -2 -6 24 6
+
+box pos=10,3 size=0.05,4 static restitution=0 name=thinwall
+circle pos=0,3 radius=0.1 vel=600,0 restitution=0 name=fast
+box pos=10,-3 size=0.05,4 density=0.2 restitution=0 name=plate
+circle pos=0,-3 radius=0.1 vel=900,0 restitution=0 bullet name=shot
