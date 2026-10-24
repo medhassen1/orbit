@@ -1,0 +1,8 @@
+# Twelve unit crates stacked on the ground. Tall stacks need the block solver
+# (on by default); with `blocksolver off` the top of this tower wanders and tips.
+title Tower of twelve
+gravity 0 -9.81
+view -5 -1 5 14
+
+box pos=0,-0.5 size=30,1 static friction=0.7 name=ground
+box pos=0,0.5 size=1,1 friction=0.5 restitution=0 repeat=12,0,1 name=crate
