@@ -74,6 +74,39 @@ double faceSeparation(const Shape& a, Vec2 pa, const Rot& ra, const Shape& b, Ve
   return best;
 }
 
+// For a pair that already touches: finds the first time during the step at which
+// the shapes would sink deeper than `allowance`, which a fast spin or a glancing
+// blow can do even though the contact solver zeroes the speed at the touching point.
+TimeOfImpact touchingSweep(const Shape& a, const Sweep& sa, const Shape& b, const Sweep& sb, double allowance) {
+  constexpr int kSamples = 8;
+  constexpr int kBisections = 24;
+  TimeOfImpact out;
+  Vec2 axis;
+  auto gapAt = [&](double t) {
+    return shapeSeparation(a, sa.positionAt(t), sa.angleAt(t), b, sb.positionAt(t), sb.angleAt(t), axis);
+  };
+  if (gapAt(0.0) < -allowance) return out;  // already deep: contact resolution owns this
+  double lo = 0.0;
+  for (int k = 1; k <= kSamples; ++k) {
+    const double t = static_cast<double>(k) / kSamples;
+    ++out.iterations;
+    if (gapAt(t) >= -allowance) {
+      lo = t;
+      continue;
+    }
+    double hi = t;
+    for (int i = 0; i < kBisections; ++i) {
+      const double mid = 0.5 * (lo + hi);
+      if (gapAt(mid) >= -allowance) lo = mid;
+      else hi = mid;
+    }
+    out.hit = true;
+    out.t = lo;
+    return out;
+  }
+  return out;
+}
+
 }  // namespace
 
 double shapeSeparation(const Shape& a, Vec2 pa, double angleA, const Shape& b, Vec2 pb, double angleB, Vec2& axis) {
@@ -114,7 +147,10 @@ TimeOfImpact timeOfImpact(const Shape& a, const Sweep& sa, const Shape& b, const
     Vec2 axis;
     const double gap = shapeSeparation(a, sa.positionAt(t), sa.angleAt(t), b, sb.positionAt(t), sb.angleAt(t), axis);
     if (gap <= target + tolerance) {
-      if (it == 0) return out;  // starts in contact: not a sweep event
+      if (it == 0) {
+        const double allowance = clampValue(0.5 * std::min(a.coreRadius(), b.coreRadius()), 0.01, 0.05);
+        return touchingSweep(a, sa, b, sb, allowance);
+      }
       out.hit = true;
       out.t = t;
       return out;

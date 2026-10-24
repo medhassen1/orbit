@@ -36,8 +36,9 @@ double shapeSeparation(const Shape& a, Vec2 pa, double angleA, const Shape& b, V
 
 // Conservative advancement: step forward by the largest time that provably
 // cannot cause contact, until the gap shrinks to `target`. Never skips past the
-// first contact. A pair that starts closer than `target` reports no hit, since
-// ordinary contact handling owns it.
+// first contact. A pair that starts closer than `target` is already touching: it
+// reports a hit only if the sweep would drive the shapes deeper than a fraction of
+// their thickness within the step (a fast spin about the touching point).
 TimeOfImpact timeOfImpact(const Shape& a, const Sweep& sa, const Shape& b, const Sweep& sb, double target = kToiTarget);
 
 }  // namespace orbit
