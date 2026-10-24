@@ -341,6 +341,7 @@ TEST(world_without_warm_starting_still_holds_a_short_stack) {
 
 TEST(solver_statistics_report_passes_and_residual) {
   World w;
+  w.settings.allowSleeping = false;  // a sleeping world has nothing to solve
   BodyDef g;
   g.isStatic = true;
   g.position = {0, -0.5};
@@ -358,6 +359,7 @@ TEST(solver_statistics_report_passes_and_residual) {
 TEST(a_tolerance_lets_a_settled_world_stop_iterating_early) {
   auto passes = [](double tolerance) {
     World w;
+    w.settings.allowSleeping = false;
     w.settings.solverTolerance = tolerance;
     BodyDef g;
     g.isStatic = true;
@@ -377,6 +379,7 @@ TEST(a_tolerance_lets_a_settled_world_stop_iterating_early) {
 
 TEST(worlds_with_joints_ignore_the_tolerance) {
   World w;
+  w.settings.allowSleeping = false;
   w.settings.solverTolerance = 1.0;  // huge: would stop at once if joints did not veto it
   BodyDef a;
   a.isStatic = true;
@@ -393,4 +396,13 @@ TEST(worlds_with_joints_ignore_the_tolerance) {
   w.addJoint(j);
   w.step();
   CHECK_EQ(w.stats().solverIterations, w.settings.iterations);
+}
+
+TEST(a_world_with_nothing_to_solve_runs_no_passes) {
+  World w;
+  w.settings.gravity = {0, 0};
+  BodyDef d;
+  w.addBody(Shape::circle(1), d);
+  w.step();
+  CHECK_EQ(w.stats().solverIterations, 0);
 }
