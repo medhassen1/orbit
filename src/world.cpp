@@ -31,6 +31,30 @@ int World::addJoint(JointDef def) {
 
 void World::step() {
   events_.clear();
+  const int n = std::max(1, settings.substeps);
+  if (n == 1) {
+    stepOnce();
+  } else {
+    // Every internal quantity reads settings.dt, so shrink it for the substeps and restore it after.
+    struct Restore {
+      double& dt;
+      double saved;
+      ~Restore() { dt = saved; }
+    } restore{settings.dt, settings.dt};
+    settings.dt = restore.saved / n;
+    int ccdBodies = 0, ccdHits = 0;
+    for (int i = 0; i < n; ++i) {
+      stepOnce();
+      ccdBodies += stats_.ccdBodies;
+      ccdHits += stats_.ccdHits;
+    }
+    stats_.ccdBodies = ccdBodies;
+    stats_.ccdHits = ccdHits;
+  }
+  ++stepCount_;
+}
+
+void World::stepOnce() {
   integrateForces();
   detectCollisions();
   solveVelocities();
@@ -39,7 +63,6 @@ void World::step() {
   integratePositions(fraction);
   correctJointPositions();
   updateSleeping();
-  ++stepCount_;
 }
 
 void World::integrateForces() {

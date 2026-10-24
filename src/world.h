@@ -16,7 +16,8 @@ namespace orbit {
 struct WorldSettings {
   Vec2 gravity{0.0, -9.81};
   double dt = 1.0 / 60.0;
-  int iterations = 20;           // sequential-impulse passes per step
+  int iterations = 20;           // sequential-impulse passes per step (per substep)
+  int substeps = 1;              // each step is split into this many smaller ones; stiffer stacks and joints, costs proportionally more
   double slop = 0.005;           // penetration tolerated before correction
   double baumgarte = 0.2;        // fraction of overlap removed per step via velocity
   double maxPushVelocity = 3.0;  // cap on the separating velocity from that correction
@@ -93,7 +94,7 @@ class World {
   void wake(int id);
   void sleep(int id);  // puts the body and everything it is connected to to sleep now
 
-  // Advances the simulation by settings.dt.
+  // Advances the simulation by settings.dt, as `settings.substeps` smaller steps.
   void step();
 
   // Sensor overlaps that began or ended during the last step, and every event so far.
@@ -130,6 +131,7 @@ class World {
 
   std::map<std::pair<int, int>, CachedManifold> cache_;  // ordered map keeps runs deterministic
 
+  void stepOnce();
   void integrateForces();
   void detectCollisions();
   void solveVelocities();
