@@ -341,6 +341,10 @@ Scene parseScene(std::istream& in) {
       expectArgs(line, tok, 1, "warmstart on|off");
       if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "warmstart expects on or off");
       s.warmStarting = tok[1] == "on";
+    } else if (cmd == "blocksolver") {
+      expectArgs(line, tok, 1, "blocksolver on|off");
+      if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "blocksolver expects on or off");
+      s.blockSolver = tok[1] == "on";
     } else if (cmd == "title") {
       std::string rest = raw.substr(raw.find("title") + 5);
       std::size_t b = rest.find_first_not_of(" \t");
