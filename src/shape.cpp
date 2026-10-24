@@ -1,6 +1,7 @@
 #include "shape.h"
 
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 
 namespace orbit {
@@ -13,6 +14,7 @@ Shape Shape::circle(double radius) {
   s.area_ = kPi * radius * radius;
   s.inertiaPerDensity_ = 0.5 * kPi * radius * radius * radius * radius;
   s.boundingRadius_ = radius;
+  s.coreRadius_ = radius;
   return s;
 }
 
@@ -87,10 +89,12 @@ void Shape::finishPolygon() {
 
   normals_.resize(vertices_.size());
   boundingRadius_ = 0.0;
+  coreRadius_ = std::numeric_limits<double>::max();
   for (std::size_t i = 0; i < vertices_.size(); ++i) {
     Vec2 edge = vertices_[(i + 1) % vertices_.size()] - vertices_[i];
     normals_[i] = normalized(Vec2(edge.y, -edge.x));
     boundingRadius_ = std::max(boundingRadius_, length(vertices_[i]));
+    coreRadius_ = std::min(coreRadius_, dot(normals_[i], vertices_[i]));
   }
 }
 

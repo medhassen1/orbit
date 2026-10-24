@@ -39,6 +39,9 @@ class Shape {
   double inertiaPerDensity() const { return inertiaPerDensity_; }
   // Radius of the smallest circle about the origin containing the shape.
   double boundingRadius() const { return boundingRadius_; }
+  // Radius of the largest circle about the origin that fits inside the shape.
+  // A body that moves further than this in one step can skip past thin obstacles.
+  double coreRadius() const { return coreRadius_; }
 
   AABB computeAABB(const Transform& xf) const;
 
@@ -58,6 +61,7 @@ class Shape {
   double area_ = 0.0;
   double inertiaPerDensity_ = 0.0;
   double boundingRadius_ = 0.0;
+  double coreRadius_ = 0.0;
 
   void finishPolygon();
 };
