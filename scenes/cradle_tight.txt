@@ -1,0 +1,16 @@
+# Newton's cradle with the balls touching. With sequential impacts the blow
+# travels down the row: the striker stops dead and the last ball leaves at the
+# striker's speed. Drop `impacts sequential` and the whole row moves as a clump.
+title Newton's cradle
+gravity 0 0
+impacts sequential
+view -2 -2 16 2
+
+box pos=5.5,-1.75 size=22,0.5 static name=floor
+box pos=5.5,1.75 size=22,0.5 static name=ceiling
+circle pos=0,0 radius=0.5 vel=5,0 restitution=1 friction=0 name=striker
+circle pos=1,0 radius=0.5 restitution=1 friction=0 name=c1
+circle pos=2,0 radius=0.5 restitution=1 friction=0 name=c2
+circle pos=3,0 radius=0.5 restitution=1 friction=0 name=c3
+circle pos=4,0 radius=0.5 restitution=1 friction=0 name=c4
+circle pos=5,0 radius=0.5 restitution=1 friction=0 name=c5
