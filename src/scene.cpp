@@ -341,6 +341,10 @@ Scene parseScene(std::istream& in) {
         s.contactDamping = parseNumber(line, tok[2], "softcontacts damping");
         if (s.contactDamping < 0.0) throw SceneError(line, "softcontacts damping must not be negative");
       }
+    } else if (cmd == "relax") {
+      expectArgs(line, tok, 1, "relax n");
+      s.relaxIterations = parseCount(line, tok[1], "relax");
+      if (s.relaxIterations > 100) throw SceneError(line, "relax must be at most 100");
     } else if (cmd == "tolerance") {
       expectArgs(line, tok, 1, "tolerance impulse");
       s.solverTolerance = parseNumber(line, tok[1], "tolerance");
