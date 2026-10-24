@@ -333,6 +333,14 @@ Scene parseScene(std::istream& in) {
       expectArgs(line, tok, 1, "substeps n");
       s.substeps = parseCount(line, tok[1], "substeps");
       if (s.substeps < 1 || s.substeps > 64) throw SceneError(line, "substeps must be between 1 and 64");
+    } else if (cmd == "softcontacts") {
+      if (tok.size() != 2 && tok.size() != 3) throw SceneError(line, "usage: softcontacts hertz [damping]  (hertz 0 turns it off)");
+      s.contactHertz = parseNumber(line, tok[1], "softcontacts hertz");
+      if (s.contactHertz < 0.0 || s.contactHertz > 1000.0) throw SceneError(line, "softcontacts hertz must be between 0 and 1000");
+      if (tok.size() == 3) {
+        s.contactDamping = parseNumber(line, tok[2], "softcontacts damping");
+        if (s.contactDamping < 0.0) throw SceneError(line, "softcontacts damping must not be negative");
+      }
     } else if (cmd == "tolerance") {
       expectArgs(line, tok, 1, "tolerance impulse");
       s.solverTolerance = parseNumber(line, tok[1], "tolerance");
