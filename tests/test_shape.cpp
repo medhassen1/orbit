@@ -98,3 +98,13 @@ TEST(shape_aabb) {
   AABB ca = c.computeAABB(Transform({1, 1}, 1.0));
   CHECK_NEAR(ca.lo.x, -0.5, 1e-12);
 }
+
+TEST(shape_core_radius_is_the_inscribed_radius) {
+  CHECK_NEAR(Shape::circle(0.7).coreRadius(), 0.7, 1e-12);
+  CHECK_NEAR(Shape::box(4, 2).coreRadius(), 1.0, 1e-12);
+  CHECK_NEAR(Shape::box(1, 1).coreRadius(), 0.5, 1e-12);
+  // A thin triangle: the inscribed circle about the centroid is small.
+  const Shape tri = Shape::polygon({{0, 0}, {6, 0}, {0, 0.3}});
+  CHECK(tri.coreRadius() > 0.0);
+  CHECK(tri.coreRadius() < tri.boundingRadius());
+}
