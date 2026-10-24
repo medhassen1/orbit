@@ -173,12 +173,14 @@ void runChain(const std::string& dir) {
 
 // A striker hits a row of balls with no gaps at all. In an elastic collision of
 // equal masses the striker stops and the far ball leaves with its speed.
-void runNewton() {
-  std::printf("tight Newton's cradle (balls touching), striker 5 m/s, restitution 1, no gravity\n");
+void printNewton(bool sequential) {
+  std::printf("tight Newton's cradle (balls touching), striker 5 m/s, restitution 1, no gravity, impacts %s\n",
+              sequential ? "sequential" : "simultaneous");
   std::printf("%-7s %-14s %-14s %-12s\n", "balls", "last ball m/s", "others |v| sum", "KE ratio");
   for (int n : {3, 5, 8}) {
     World w;
     w.settings.gravity = {0, 0};
+    w.settings.sequentialImpacts = sequential;
     for (int i = 0; i < n + 1; ++i) {
       BodyDef d;
       d.position = {i * 1.0, 0};
@@ -193,6 +195,11 @@ void runNewton() {
     for (int i = 0; i < n; ++i) others += std::fabs(w.body(i).velocity.x);
     std::printf("%-7d %-14.3f %-14.3f %-12.4f\n", n, w.body(n).velocity.x, others, w.kineticEnergy() / e0);
   }
+}
+
+void runNewton() {
+  printNewton(false);
+  printNewton(true);
 }
 
 // A heavy chain pinned at one end and released from horizontal.
