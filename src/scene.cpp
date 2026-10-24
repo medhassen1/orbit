@@ -333,6 +333,10 @@ Scene parseScene(std::istream& in) {
       expectArgs(line, tok, 1, "substeps n");
       s.substeps = parseCount(line, tok[1], "substeps");
       if (s.substeps < 1 || s.substeps > 64) throw SceneError(line, "substeps must be between 1 and 64");
+    } else if (cmd == "tolerance") {
+      expectArgs(line, tok, 1, "tolerance impulse");
+      s.solverTolerance = parseNumber(line, tok[1], "tolerance");
+      if (s.solverTolerance < 0.0) throw SceneError(line, "tolerance must not be negative");
     } else if (cmd == "joint_iterations") {
       expectArgs(line, tok, 1, "joint_iterations n");
       s.jointPositionIterations = parseCount(line, tok[1], "joint_iterations");
