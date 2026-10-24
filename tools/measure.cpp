@@ -1,0 +1,278 @@
+// Measures solver quality: how tall a stack stands, how much energy a bounce
+// gains, whether fast bodies tunnel, and how long a step takes. The numbers in
+// docs/SOLVER.md come from this program.
+//
+//   orbit_measure [stack|bounce|tunnel|cradle|chain|perf|all] [--scenes DIR]
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "scene.h"
+#include "world.h"
+
+using namespace orbit;
+
+namespace {
+
+struct Args {
+  std::string what = "all";
+  std::string scenes = "scenes";
+};
+
+World groundWorld() {
+  World w;
+  BodyDef g;
+  g.isStatic = true;
+  g.position = {0, -0.5};
+  g.friction = 0.7;
+  g.restitution = 0.0;
+  w.addBody(Shape::box(60, 1), g);
+  return w;
+}
+
+// ---- stacks ---------------------------------------------------------------
+
+struct StackResult {
+  int boxes = 0;
+  bool standing = false;
+  double drift = 0.0;   // worst horizontal offset of any box from the centre line
+  double tilt = 0.0;    // worst rotation in degrees
+  double sink = 0.0;    // how far the top box sits below where it started
+};
+
+StackResult measureStack(int n, const WorldSettings& base, int steps) {
+  World w = groundWorld();
+  w.settings = base;
+  for (int i = 0; i < n; ++i) {
+    BodyDef d;
+    d.position = {0, 0.5 + i};
+    d.friction = 0.5;
+    d.restitution = 0.0;
+    w.addBody(Shape::box(1, 1), d);
+  }
+  for (int s = 0; s < steps; ++s) w.step();
+  StackResult r;
+  r.boxes = n;
+  for (int i = 1; i <= n; ++i) {
+    const Body& b = w.body(i);
+    r.drift = std::max(r.drift, std::fabs(b.position.x));
+    r.tilt = std::max(r.tilt, std::fabs(b.angle) * 180.0 / 3.14159265358979);
+  }
+  r.sink = (n - 0.5) - w.body(n).position.y;
+  r.standing = r.drift < 0.25 && r.tilt < 5.0 && std::fabs(r.sink) < 0.3;
+  return r;
+}
+
+void runStack() {
+  std::printf("stack of unit boxes, 600 steps, friction 0.5\n");
+  std::printf("%-6s %-9s %-8s %-8s %-8s\n", "boxes", "standing", "drift", "tilt", "sink");
+  for (int n : {3, 5, 8, 12, 16, 20, 24, 32, 40}) {
+    const StackResult r = measureStack(n, WorldSettings{}, 600);
+    std::printf("%-6d %-9s %-8.3f %-8.2f %-8.3f\n", r.boxes, r.standing ? "yes" : "NO", r.drift, r.tilt, r.sink);
+  }
+}
+
+// ---- bounces ----------------------------------------------------------------
+
+// Drops a perfectly elastic ball and returns the height it reaches after the
+// first bounce, divided by the drop height. Below 1 energy was lost, above 1
+// the solver created energy.
+double bounceRatio(double dropHeight, double dt) {
+  World w = groundWorld();
+  w.settings.dt = dt;
+  BodyDef d;
+  d.position = {0, 0.5 + dropHeight};
+  d.restitution = 1.0;
+  d.friction = 0.0;
+  const int id = w.addBody(Shape::circle(0.5), d);
+  w.body(0).restitution = 1.0;
+  bool bounced = false;
+  double peak = 0.0;
+  double prevVy = 0.0;
+  for (int s = 0; s < 6000; ++s) {
+    w.step();
+    const double vy = w.body(id).velocity.y;
+    if (!bounced && prevVy < -1.0 && vy > 0.0) bounced = true;
+    if (bounced) {
+      peak = std::max(peak, w.body(id).position.y - 0.5);
+      if (vy < 0.0 && peak > 0.0) break;
+    }
+    prevVy = vy;
+  }
+  return bounced ? peak / dropHeight : 0.0;
+}
+
+void runBounce() {
+  std::printf("elastic ball (restitution 1) dropped on an elastic floor: rebound height / drop height\n");
+  std::printf("%-12s %-12s %-10s\n", "drop (m)", "impact m/s", "ratio");
+  for (double h : {1.0, 4.0, 10.0, 30.0, 100.0}) {
+    std::printf("%-12.1f %-12.1f %-10.3f\n", h, std::sqrt(2.0 * 9.81 * h), bounceRatio(h, 1.0 / 60.0));
+  }
+}
+
+// ---- tunnelling ------------------------------------------------------------------
+
+bool tunnels(double speed, double wallThickness, bool bullet, int substeps) {
+  (void)bullet;
+  (void)substeps;
+  World w;
+  w.settings.gravity = {0, 0};
+  BodyDef wall;
+  wall.isStatic = true;
+  wall.position = {10, 0};
+  w.addBody(Shape::box(wallThickness, 20), wall);
+  BodyDef ball;
+  ball.position = {0, 0};
+  ball.velocity = {speed, 0};
+  ball.restitution = 0.0;
+  const int id = w.addBody(Shape::circle(0.1), ball);
+  for (int s = 0; s < 120; ++s) w.step();
+  return w.body(id).position.x > 10.0 + wallThickness / 2.0;
+}
+
+void runTunnel() {
+  std::printf("circle (r 0.1) shot at a 0.05 m wall at 60 steps/s: does it pass through?\n");
+  std::printf("%-12s %-10s\n", "speed m/s", "tunnels");
+  for (double v : {10.0, 30.0, 60.0, 120.0, 300.0, 1000.0}) {
+    std::printf("%-12.0f %-10s\n", v, tunnels(v, 0.05, false, 1) ? "YES" : "no");
+  }
+}
+
+// ---- scene based ----------------------------------------------------------------------
+
+void runCradle(const std::string& dir) {
+  Scene s = loadSceneFile(dir + "/cradle.txt");
+  const double e0 = s.world.kineticEnergy();
+  double worst = 0.0;
+  for (int i = 0; i < 600; ++i) {
+    s.world.step();
+    worst = std::max(worst, s.world.kineticEnergy() / e0);
+  }
+  std::printf("cradle: kinetic energy final %.4f of initial, peak %.4f of initial\n", s.world.kineticEnergy() / e0, worst);
+}
+
+void runChain(const std::string& dir) {
+  Scene s = loadSceneFile(dir + "/rope.txt");
+  double worst = 0.0;
+  for (int i = 0; i < 600; ++i) {
+    s.world.step();
+    for (const Joint& j : s.world.joints()) worst = std::max(worst, j.positionError(s.world.bodies()));
+  }
+  std::printf("rope scene: worst joint error over 600 steps %.4f m\n", worst);
+}
+
+// A striker hits a row of balls with no gaps at all. In an elastic collision of
+// equal masses the striker stops and the far ball leaves with its speed.
+void runNewton() {
+  std::printf("tight Newton's cradle (balls touching), striker 5 m/s, restitution 1, no gravity\n");
+  std::printf("%-7s %-14s %-14s %-12s\n", "balls", "last ball m/s", "others |v| sum", "KE ratio");
+  for (int n : {3, 5, 8}) {
+    World w;
+    w.settings.gravity = {0, 0};
+    for (int i = 0; i < n + 1; ++i) {
+      BodyDef d;
+      d.position = {i * 1.0, 0};
+      d.restitution = 1.0;
+      d.friction = 0.0;
+      if (i == 0) d.velocity = {5, 0};
+      w.addBody(Shape::circle(0.5), d);
+    }
+    const double e0 = w.kineticEnergy();
+    for (int s = 0; s < 240; ++s) w.step();
+    double others = 0.0;
+    for (int i = 0; i < n; ++i) others += std::fabs(w.body(i).velocity.x);
+    std::printf("%-7d %-14.3f %-14.3f %-12.4f\n", n, w.body(n).velocity.x, others, w.kineticEnergy() / e0);
+  }
+}
+
+// A heavy chain pinned at one end and released from horizontal.
+double chainError(int links, int jointIterations, int substeps) {
+  (void)substeps;
+  World w;
+  w.settings.jointPositionIterations = jointIterations;
+  BodyDef anchor;
+  anchor.isStatic = true;
+  const int a0 = w.addBody(Shape::box(0.2, 0.2), anchor);
+  const double len = 0.5;
+  int prev = a0;
+  for (int i = 0; i < links; ++i) {
+    BodyDef d;
+    d.position = {(i + 0.5) * len, 0};
+    d.filter.mask = 0;
+    d.density = 1.0 + 0.5 * (i % 2);
+    const int id = w.addBody(Shape::box(len, 0.1), d);
+    JointDef j;
+    j.type = JointType::Revolute;
+    j.a = prev;
+    j.b = id;
+    j.localAnchorA = w.body(prev).toLocal({i * len, 0});
+    j.localAnchorB = w.body(id).toLocal({i * len, 0});
+    w.addJoint(j);
+    prev = id;
+  }
+  double worst = 0.0;
+  for (int s = 0; s < 300; ++s) {
+    w.step();
+    for (const Joint& j : w.joints()) worst = std::max(worst, j.positionError(w.bodies()));
+  }
+  return worst;
+}
+
+void runWhip() {
+  std::printf("chain pinned at one end, released from horizontal: worst joint error over 5 s\n");
+  std::printf("%-7s %-12s\n", "links", "error (m)");
+  for (int n : {12, 30, 60}) std::printf("%-7d %-12.4f\n", n, chainError(n, 8, 1));
+}
+
+// ---- performance -----------------------------------------------------------------------
+
+void runPerf() {
+  World w = groundWorld();
+  BodyDef wl;
+  wl.isStatic = true;
+  wl.position = {-10.5, 10};
+  w.addBody(Shape::box(1, 22), wl);
+  wl.position = {10.5, 10};
+  w.addBody(Shape::box(1, 22), wl);
+  int n = 0;
+  for (int row = 0; row < 10; ++row) {
+    for (int col = 0; col < 20; ++col) {
+      BodyDef d;
+      d.position = {-9.5 + col * 1.0 + (row % 2) * 0.05, 1.0 + row * 1.05};
+      d.restitution = 0.1;
+      w.addBody(Shape::circle(0.45), d);
+      ++n;
+    }
+  }
+  const auto t0 = std::chrono::steady_clock::now();
+  const int steps = 600;
+  for (int s = 0; s < steps; ++s) w.step();
+  const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  std::printf("%d balls in a box: %.3f ms per step, %d contacts at the end, %d bodies awake\n", n, ms / steps, w.stats().contacts,
+              w.stats().awake);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  Args a;
+  for (int i = 1; i < argc; ++i) {
+    if (!std::strcmp(argv[i], "--scenes") && i + 1 < argc) a.scenes = argv[++i];
+    else a.what = argv[i];
+  }
+  const bool all = a.what == "all";
+  if (all || a.what == "stack") runStack();
+  if (all || a.what == "bounce") runBounce();
+  if (all || a.what == "tunnel") runTunnel();
+  if (all || a.what == "cradle") runCradle(a.scenes);
+  if (all || a.what == "chain") {
+    runChain(a.scenes);
+    runWhip();
+  }
+  if (all || a.what == "newton") runNewton();
+  if (all || a.what == "perf") runPerf();
+  return 0;
+}

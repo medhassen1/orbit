@@ -34,6 +34,11 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/src/main.cpp)
   target_link_libraries(orbit PRIVATE orbit_core)
 endif()
 
+if(EXISTS ${CMAKE_SOURCE_DIR}/tools/measure.cpp)
+  add_executable(orbit_measure tools/measure.cpp)
+  target_link_libraries(orbit_measure PRIVATE orbit_core)
+endif()
+
 enable_testing()
 file(GLOB ORBIT_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/*.cpp)
 add_executable(orbit_tests ${ORBIT_TEST_SOURCES})
