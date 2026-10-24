@@ -115,3 +115,32 @@ TEST(scene_parses_damping) {
   CHECK_NEAR(s.world.bodies()[0].angularDamping, 0.25, 1e-12);
   CHECK_THROWS(parseScene("circle radius=1 damping=-1\n"));
 }
+
+TEST(scene_parses_bullets_and_the_continuous_switch) {
+  Scene s = parseScene(
+      "continuous off\n"
+      "circle pos=0,0 radius=0.1 vel=500,0 bullet name=shot\n"
+      "circle pos=3,0 radius=0.1\n");
+  CHECK(!s.world.settings.continuous);
+  CHECK(s.world.body(0).bullet);
+  CHECK(!s.world.body(1).bullet);
+  CHECK(parseScene("circle radius=1\n").world.settings.continuous);
+}
+
+TEST(scene_rejects_bad_bullets_and_continuous_values) {
+  bool threw = false;
+  try {
+    parseScene("box size=1,1 static bullet\n");
+  } catch (const SceneError& e) {
+    threw = true;
+    CHECK_EQ(e.line(), 1);
+  }
+  CHECK(threw);
+  threw = false;
+  try {
+    parseScene("continuous maybe\n");
+  } catch (const SceneError&) {
+    threw = true;
+  }
+  CHECK(threw);
+}
