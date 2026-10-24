@@ -32,6 +32,7 @@ struct WorldSettings {
   // impact can travel down a row of touching bodies (Newton's cradle).
   bool sequentialImpacts = false;
   bool warmStarting = true;           // reuse last step's contact impulses
+  int relaxIterations = 0;            // extra contact passes after positions move, with the push-out velocity removed (0 turns relaxation off)
   bool blockSolver = true;            // solve the two points of a face contact together (a 2x2 LCP) instead of one after the other
   double warmStartDistance = 0.05;    // contacts without a matching feature id are paired with last step's if closer than this
   int jointPositionIterations = 8;    // position-correction passes over the joints per step; 0 uses a velocity bias instead
@@ -152,6 +153,7 @@ class World {
   void findTimesOfImpact(std::vector<double>& fraction);
   void integratePositions(const std::vector<double>& fraction);
   void storeContactCache();
+  void relaxContacts();
   void correctJointPositions();
   void updateSleeping();
   void emitSensorEvents(const std::set<std::pair<int, int>>& current);

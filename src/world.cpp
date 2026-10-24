@@ -61,6 +61,7 @@ void World::stepOnce() {
   std::vector<double> fraction(bodies_.size(), 1.0);
   if (settings.continuous) findTimesOfImpact(fraction);
   integratePositions(fraction);
+  if (settings.relaxIterations > 0) relaxContacts();
   storeContactCache();
   correctJointPositions();
   updateSleeping();
@@ -486,6 +487,26 @@ void World::findTimesOfImpact(std::vector<double>& fraction) {
       ++stats_.ccdHits;
     }
   }
+}
+
+// After the positions have moved, the velocities that were chosen to push
+// overlapping bodies apart are no longer wanted: left in place they add energy
+// and make resting piles jitter. A few more passes aimed at plain "do not
+// approach" targets take that velocity back out, using the impulses already
+// accumulated so they can be reduced as well as increased.
+void World::relaxContacts() {
+  const double dt = settings.dt;
+  for (Constraint& c : constraints_) {
+    for (int i = 0; i < c.count; ++i) {
+      ContactPoint& p = c.points[i];
+      if (p.bouncing) continue;  // an impact keeps the speed it was given
+      const double gapNow = p.gap + dot(relativeVelocity(c, p), c.normal) * dt;
+      p.target = gapNow > 0.0 ? -gapNow / dt : 0.0;
+      p.massScale = 1.0;
+      p.impulseScale = 0.0;
+    }
+  }
+  for (int it = 0; it < settings.relaxIterations; ++it) solveContactPass(constraints_);
 }
 
 void World::storeContactCache() {
