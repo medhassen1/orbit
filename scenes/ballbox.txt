@@ -1,0 +1,18 @@
+# Two hundred balls poured into an open box: ten rows of twenty.
+title Two hundred balls
+gravity 0 -9.81
+view -12 -1 12 14
+
+box pos=0,-0.5 size=26,1 static friction=0.5 name=floor
+box pos=-10.5,6 size=1,14 static name=left
+box pos=10.5,6 size=1,14 static name=right
+circle pos=-9.5,1.0 radius=0.45 restitution=0.1 repeat=19,1,0 name=b0_
+circle pos=-9.25,2.05 radius=0.45 restitution=0.1 repeat=19,1,0 name=b1_
+circle pos=-9.5,3.1 radius=0.45 restitution=0.1 repeat=19,1,0 name=b2_
+circle pos=-9.25,4.15 radius=0.45 restitution=0.1 repeat=19,1,0 name=b3_
+circle pos=-9.5,5.2 radius=0.45 restitution=0.1 repeat=19,1,0 name=b4_
+circle pos=-9.25,6.25 radius=0.45 restitution=0.1 repeat=19,1,0 name=b5_
+circle pos=-9.5,7.300000000000001 radius=0.45 restitution=0.1 repeat=19,1,0 name=b6_
+circle pos=-9.25,8.350000000000001 radius=0.45 restitution=0.1 repeat=19,1,0 name=b7_
+circle pos=-9.5,9.4 radius=0.45 restitution=0.1 repeat=19,1,0 name=b8_
+circle pos=-9.25,10.450000000000001 radius=0.45 restitution=0.1 repeat=19,1,0 name=b9_
