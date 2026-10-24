@@ -1,0 +1,31 @@
+# A running-bond wall, ten courses of half-height bricks. Odd courses start and
+# end with half bricks so the wall has flush, fully supported ends. It should
+# stand untouched; wall_shot.txt fires a cannonball at the same wall.
+title Brick wall
+gravity 0 -9.81
+# Stacked staggered bricks creep sideways with one step per frame (see docs/SOLVER.md);
+# four substeps hold the wall perfectly still.
+substeps 4
+view -7 -1 7 8
+
+box pos=0,-0.5 size=30,1 static friction=0.8 name=ground
+box pos=-3,0.25 size=1,0.5 friction=0.6 restitution=0.05 repeat=7,1,0 name=r0b
+box pos=-3.25,0.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r1l
+box pos=-2.5,0.75 size=1,0.5 friction=0.6 restitution=0.05 repeat=6,1,0 name=r1b
+box pos=3.25,0.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r1r
+box pos=-3,1.25 size=1,0.5 friction=0.6 restitution=0.05 repeat=7,1,0 name=r2b
+box pos=-3.25,1.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r3l
+box pos=-2.5,1.75 size=1,0.5 friction=0.6 restitution=0.05 repeat=6,1,0 name=r3b
+box pos=3.25,1.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r3r
+box pos=-3,2.25 size=1,0.5 friction=0.6 restitution=0.05 repeat=7,1,0 name=r4b
+box pos=-3.25,2.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r5l
+box pos=-2.5,2.75 size=1,0.5 friction=0.6 restitution=0.05 repeat=6,1,0 name=r5b
+box pos=3.25,2.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r5r
+box pos=-3,3.25 size=1,0.5 friction=0.6 restitution=0.05 repeat=7,1,0 name=r6b
+box pos=-3.25,3.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r7l
+box pos=-2.5,3.75 size=1,0.5 friction=0.6 restitution=0.05 repeat=6,1,0 name=r7b
+box pos=3.25,3.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r7r
+box pos=-3,4.25 size=1,0.5 friction=0.6 restitution=0.05 repeat=7,1,0 name=r8b
+box pos=-3.25,4.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r9l
+box pos=-2.5,4.75 size=1,0.5 friction=0.6 restitution=0.05 repeat=6,1,0 name=r9b
+box pos=3.25,4.75 size=0.5,0.5 friction=0.6 restitution=0.05 name=r9r
