@@ -204,9 +204,9 @@ void runNewton() {
 
 // A heavy chain pinned at one end and released from horizontal.
 double chainError(int links, int jointIterations, int substeps) {
-  (void)substeps;
   World w;
   w.settings.jointPositionIterations = jointIterations;
+  w.settings.substeps = substeps;
   BodyDef anchor;
   anchor.isStatic = true;
   const int a0 = w.addBody(Shape::box(0.2, 0.2), anchor);
@@ -237,8 +237,10 @@ double chainError(int links, int jointIterations, int substeps) {
 
 void runWhip() {
   std::printf("chain pinned at one end, released from horizontal: worst joint error over 5 s\n");
-  std::printf("%-7s %-12s\n", "links", "error (m)");
-  for (int n : {12, 30, 60}) std::printf("%-7d %-12.4f\n", n, chainError(n, 8, 1));
+  std::printf("%-7s %-22s %-22s %-22s\n", "links", "8 passes, 1 step", "30 passes, 1 step", "8 passes, 4 substeps");
+  for (int n : {12, 30, 60}) {
+    std::printf("%-7d %-22.4f %-22.4f %-22.4f\n", n, chainError(n, 8, 1), chainError(n, 30, 1), chainError(n, 8, 4));
+  }
 }
 
 // ---- performance -----------------------------------------------------------------------
