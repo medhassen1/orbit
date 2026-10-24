@@ -61,6 +61,7 @@ void World::stepOnce() {
   std::vector<double> fraction(bodies_.size(), 1.0);
   if (settings.continuous) findTimesOfImpact(fraction);
   integratePositions(fraction);
+  storeContactCache();
   correctJointPositions();
   updateSleeping();
 }
@@ -133,39 +134,6 @@ void World::emitSensorEvents(const std::set<std::pair<int, int>>& current) {
 }
 
 namespace {
-
-// Per-contact data computed once per step and reused by every solver pass.
-struct ContactPoint {
-  Vec2 worldPoint;
-  std::uint32_t id = 0;
-  Vec2 rA, rB;
-  double normalMass = 0.0;
-  double tangentMass = 0.0;
-  double target = 0.0;    // desired normal velocity after impact (restitution)
-  double normalImpulse = 0.0;
-  double tangentImpulse = 0.0;
-  bool bouncing = false;  // this point is an impact that returns speed through restitution
-  double restTarget = 0.0;      // target velocity ignoring restitution: push-out, or closing a speculative gap
-  double gravityShift = 0.0;    // add to the normal velocity to get its value at the moment of impact
-  double massScale = 1.0;       // soft contacts: fraction of the rigid impulse applied each pass
-  double impulseScale = 0.0;    // soft contacts: how strongly the accumulated impulse is relaxed each pass
-};
-
-struct Constraint {
-  Body* a;
-  Body* b;
-  Vec2 normal;
-  Vec2 tangent;
-  double friction;
-  double restitution = 0.0;
-  int count;
-  ContactPoint points[2];
-  // Two-point normal block: K is the effective mass matrix of both normal rows
-  // and invK its inverse. Used only when K is well conditioned.
-  bool block = false;
-  double k11 = 0.0, k12 = 0.0, k22 = 0.0;
-  double inv11 = 0.0, inv12 = 0.0, inv22 = 0.0;
-};
 
 double effectiveMass(const Body& a, const Body& b, Vec2 rA, Vec2 rB, Vec2 dir) {
   const double rnA = cross(rA, dir);
@@ -319,10 +287,46 @@ void resolveSequentialImpacts(std::vector<Constraint>& constraints, double thres
   }
 }
 
+// One Gauss-Seidel pass over every contact: friction first, then the normal
+// rows. Returns the largest impulse change, which is near zero once converged.
+double solveContactPass(std::vector<Constraint>& constraints) {
+  double residual = 0.0;
+  for (Constraint& c : constraints) {
+    // Friction first: the normal constraint matters more and runs last.
+    for (int i = 0; i < c.count; ++i) {
+      ContactPoint& p = c.points[i];
+      const double vt = dot(relativeVelocity(c, p), c.tangent);
+      double lambdaT = -p.tangentMass * vt;
+      const double maxFriction = c.friction * p.normalImpulse;
+      const double newT = clampValue(p.tangentImpulse + lambdaT, -maxFriction, maxFriction);
+      lambdaT = newT - p.tangentImpulse;
+      p.tangentImpulse = newT;
+      applyImpulse(c, p, c.tangent * lambdaT);
+      residual = std::max(residual, std::fabs(lambdaT));
+    }
+    if (c.block) {
+      residual = std::max(residual, solveNormalBlock(c));
+      continue;
+    }
+    for (int i = 0; i < c.count; ++i) {
+      ContactPoint& p = c.points[i];
+      const double vn = dot(relativeVelocity(c, p), c.normal);
+      double lambdaN = p.massScale * p.normalMass * (p.target - vn) - p.impulseScale * p.normalImpulse;
+      const double newN = std::max(p.normalImpulse + lambdaN, 0.0);
+      lambdaN = newN - p.normalImpulse;
+      p.normalImpulse = newN;
+      applyImpulse(c, p, c.normal * lambdaN);
+      residual = std::max(residual, std::fabs(lambdaN));
+    }
+  }
+  return residual;
+}
+
 }  // namespace
 
 void World::solveVelocities() {
-  std::vector<Constraint> constraints;
+  std::vector<Constraint>& constraints = constraints_;
+  constraints.clear();
   constraints.reserve(manifolds_.size());
   for (const Manifold& m : manifolds_) {
     Constraint c;
@@ -356,6 +360,7 @@ void World::solveVelocities() {
       }
       const double vnImpact = vnBefore + gravityDv * impactFraction;
       p.gravityShift = vnImpact - vn;
+      p.gap = -m.contacts[i].penetration;
       const double bounce = vnImpact < -settings.restitutionThreshold ? -e * vnImpact : 0.0;
       // Baumgarte: turn leftover overlap into a bounded separating velocity.
       const double push = std::min(settings.baumgarte / settings.dt * std::max(m.contacts[i].penetration - settings.slop, 0.0),
@@ -422,82 +427,12 @@ void World::solveVelocities() {
     ++passes;
     residual = 0.0;
     for (Joint& j : joints_) j.solve();  // joints first: contacts are the softer requirement
-    for (Constraint& c : constraints) {
-      // Friction first: the normal constraint matters more and runs last.
-      for (int i = 0; i < c.count; ++i) {
-        ContactPoint& p = c.points[i];
-        const double vt = dot(relativeVelocity(c, p), c.tangent);
-        double lambdaT = -p.tangentMass * vt;
-        const double maxFriction = c.friction * p.normalImpulse;
-        const double newT = clampValue(p.tangentImpulse + lambdaT, -maxFriction, maxFriction);
-        lambdaT = newT - p.tangentImpulse;
-        p.tangentImpulse = newT;
-        applyImpulse(c, p, c.tangent * lambdaT);
-        residual = std::max(residual, std::fabs(lambdaT));
-      }
-      if (c.block) {
-        residual = std::max(residual, solveNormalBlock(c));
-        continue;
-      }
-      for (int i = 0; i < c.count; ++i) {
-        ContactPoint& p = c.points[i];
-        const double vn = dot(relativeVelocity(c, p), c.normal);
-        double lambdaN = p.massScale * p.normalMass * (p.target - vn) - p.impulseScale * p.normalImpulse;
-        const double newN = std::max(p.normalImpulse + lambdaN, 0.0);
-        lambdaN = newN - p.normalImpulse;
-        p.normalImpulse = newN;
-        applyImpulse(c, p, c.normal * lambdaN);
-        residual = std::max(residual, std::fabs(lambdaN));
-      }
-    }
+    residual = solveContactPass(constraints);
     // Joint passes do not report a residual, so a world with joints always runs every pass.
     if (settings.solverTolerance > 0.0 && joints_.empty() && residual <= settings.solverTolerance) break;
   }
   stats_.solverIterations = passes;
   stats_.solverResidual = residual;
-
-  // Remember the accumulated impulses so the next step can start from them,
-  // except where an impact happened. Those impulses are not a steady support
-  // force: replaying them next step would kick the bodies a second time, which
-  // makes a row of touching balls gain energy with every step.
-  std::vector<char> disturbed(bodies_.size(), 0);
-  bool anyImpact = false;
-  for (const Constraint& c : constraints) {
-    for (int i = 0; i < c.count; ++i) {
-      if (!c.points[i].bouncing) continue;
-      if (c.a->isDynamic()) disturbed[static_cast<std::size_t>(c.a->id)] = 1;
-      if (c.b->isDynamic()) disturbed[static_cast<std::size_t>(c.b->id)] = 1;
-      anyImpact = true;
-    }
-  }
-  for (bool changed = anyImpact; changed;) {  // the disturbance travels through everything in contact
-    changed = false;
-    for (const Constraint& c : constraints) {
-      const bool ma = c.a->isDynamic() && disturbed[static_cast<std::size_t>(c.a->id)] != 0;
-      const bool mb = c.b->isDynamic() && disturbed[static_cast<std::size_t>(c.b->id)] != 0;
-      if (ma == mb) continue;
-      if (ma && c.b->isDynamic()) {
-        disturbed[static_cast<std::size_t>(c.b->id)] = 1;
-        changed = true;
-      }
-      if (mb && c.a->isDynamic()) {
-        disturbed[static_cast<std::size_t>(c.a->id)] = 1;
-        changed = true;
-      }
-    }
-  }
-  cache_.clear();
-  for (const Constraint& c : constraints) {
-    const bool impact = (c.a->isDynamic() && disturbed[static_cast<std::size_t>(c.a->id)] != 0) ||
-                        (c.b->isDynamic() && disturbed[static_cast<std::size_t>(c.b->id)] != 0);
-    CachedManifold cm;
-    cm.count = c.count;
-    for (int i = 0; i < c.count; ++i) {
-      cm.points[i] = {c.points[i].worldPoint, c.points[i].id, impact ? 0.0 : c.points[i].normalImpulse,
-                      impact ? 0.0 : c.points[i].tangentImpulse};
-    }
-    cache_[std::make_pair(c.a->id, c.b->id)] = cm;
-  }
 }
 
 namespace {
@@ -550,6 +485,52 @@ void World::findTimesOfImpact(std::vector<double>& fraction) {
       fraction[static_cast<std::size_t>(a.id)] = earliest;
       ++stats_.ccdHits;
     }
+  }
+}
+
+void World::storeContactCache() {
+  // Remember the accumulated impulses so the next step can start from them,
+  // except where an impact happened. Those impulses are not a steady support
+  // force: replaying them next step would kick the bodies a second time, which
+  // makes a row of touching balls gain energy with every step.
+  const std::vector<Constraint>& constraints = constraints_;
+  std::vector<char> disturbed(bodies_.size(), 0);
+  bool anyImpact = false;
+  for (const Constraint& c : constraints) {
+    for (int i = 0; i < c.count; ++i) {
+      if (!c.points[i].bouncing) continue;
+      if (c.a->isDynamic()) disturbed[static_cast<std::size_t>(c.a->id)] = 1;
+      if (c.b->isDynamic()) disturbed[static_cast<std::size_t>(c.b->id)] = 1;
+      anyImpact = true;
+    }
+  }
+  for (bool changed = anyImpact; changed;) {  // the disturbance travels through everything in contact
+    changed = false;
+    for (const Constraint& c : constraints) {
+      const bool ma = c.a->isDynamic() && disturbed[static_cast<std::size_t>(c.a->id)] != 0;
+      const bool mb = c.b->isDynamic() && disturbed[static_cast<std::size_t>(c.b->id)] != 0;
+      if (ma == mb) continue;
+      if (ma && c.b->isDynamic()) {
+        disturbed[static_cast<std::size_t>(c.b->id)] = 1;
+        changed = true;
+      }
+      if (mb && c.a->isDynamic()) {
+        disturbed[static_cast<std::size_t>(c.a->id)] = 1;
+        changed = true;
+      }
+    }
+  }
+  cache_.clear();
+  for (const Constraint& c : constraints) {
+    const bool impact = (c.a->isDynamic() && disturbed[static_cast<std::size_t>(c.a->id)] != 0) ||
+                        (c.b->isDynamic() && disturbed[static_cast<std::size_t>(c.b->id)] != 0);
+    CachedManifold cm;
+    cm.count = c.count;
+    for (int i = 0; i < c.count; ++i) {
+      cm.points[i] = {c.points[i].worldPoint, c.points[i].id, impact ? 0.0 : c.points[i].normalImpulse,
+                      impact ? 0.0 : c.points[i].tangentImpulse};
+    }
+    cache_[std::make_pair(c.a->id, c.b->id)] = cm;
   }
 }
 

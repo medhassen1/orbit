@@ -9,6 +9,7 @@
 
 #include "body.h"
 #include "collision.h"
+#include "contact_constraint.h"
 #include "joint.h"
 
 namespace orbit {
@@ -134,6 +135,7 @@ class World {
   std::vector<Joint> joints_;
   std::set<std::pair<int, int>> jointPairs_;  // bodies joined without collideConnected
   std::vector<Manifold> manifolds_;
+  std::vector<Constraint> constraints_;  // this step's prepared contact rows; only valid inside step()
   std::set<std::pair<int, int>> sensorOverlaps_;  // (sensor, other) pairs overlapping now
   std::vector<SensorEvent> events_;
   std::vector<SensorEvent> eventLog_;
@@ -149,6 +151,7 @@ class World {
   void solveVelocities();
   void findTimesOfImpact(std::vector<double>& fraction);
   void integratePositions(const std::vector<double>& fraction);
+  void storeContactCache();
   void correctJointPositions();
   void updateSleeping();
   void emitSensorEvents(const std::set<std::pair<int, int>>& current);
