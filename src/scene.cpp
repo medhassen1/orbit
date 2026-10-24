@@ -341,6 +341,18 @@ Scene parseScene(std::istream& in) {
         s.contactDamping = parseNumber(line, tok[2], "softcontacts damping");
         if (s.contactDamping < 0.0) throw SceneError(line, "softcontacts damping must not be negative");
       }
+    } else if (cmd == "baumgarte") {
+      expectArgs(line, tok, 1, "baumgarte fraction");
+      s.baumgarte = parseNumber(line, tok[1], "baumgarte");
+      if (s.baumgarte < 0.0 || s.baumgarte > 1.0) throw SceneError(line, "baumgarte must be between 0 and 1");
+    } else if (cmd == "slop") {
+      expectArgs(line, tok, 1, "slop metres");
+      s.slop = parseNumber(line, tok[1], "slop");
+      if (s.slop < 0.0 || s.slop > 0.1) throw SceneError(line, "slop must be between 0 and 0.1");
+    } else if (cmd == "pushlimit") {
+      expectArgs(line, tok, 1, "pushlimit metres_per_second");
+      s.maxPushVelocity = parseNumber(line, tok[1], "pushlimit");
+      if (s.maxPushVelocity < 0.0) throw SceneError(line, "pushlimit must not be negative");
     } else if (cmd == "relax") {
       expectArgs(line, tok, 1, "relax n");
       s.relaxIterations = parseCount(line, tok[1], "relax");
