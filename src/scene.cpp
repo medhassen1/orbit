@@ -329,6 +329,10 @@ Scene parseScene(std::istream& in) {
       expectArgs(line, tok, 1, "iterations n");
       s.iterations = parseCount(line, tok[1], "iterations");
       if (s.iterations < 1) throw SceneError(line, "iterations must be at least 1");
+    } else if (cmd == "substeps") {
+      expectArgs(line, tok, 1, "substeps n");
+      s.substeps = parseCount(line, tok[1], "substeps");
+      if (s.substeps < 1 || s.substeps > 64) throw SceneError(line, "substeps must be between 1 and 64");
     } else if (cmd == "joint_iterations") {
       expectArgs(line, tok, 1, "joint_iterations n");
       s.jointPositionIterations = parseCount(line, tok[1], "joint_iterations");
