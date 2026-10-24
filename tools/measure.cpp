@@ -66,13 +66,20 @@ StackResult measureStack(int n, const WorldSettings& base, int steps) {
   return r;
 }
 
-void runStack() {
-  std::printf("stack of unit boxes, 600 steps, friction 0.5\n");
+void printStacks(const char* label, const WorldSettings& settings) {
+  std::printf("stack of unit boxes, 600 steps, friction 0.5 -- %s\n", label);
   std::printf("%-6s %-9s %-8s %-8s %-8s\n", "boxes", "standing", "drift", "tilt", "sink");
   for (int n : {3, 5, 8, 12, 16, 20, 24, 32, 40}) {
-    const StackResult r = measureStack(n, WorldSettings{}, 600);
+    const StackResult r = measureStack(n, settings, 600);
     std::printf("%-6d %-9s %-8.3f %-8.2f %-8.3f\n", r.boxes, r.standing ? "yes" : "NO", r.drift, r.tilt, r.sink);
   }
+}
+
+void runStack() {
+  WorldSettings s;
+  printStacks("defaults", s);
+  s.substeps = 4;
+  printStacks("4 substeps", s);
 }
 
 // ---- bounces ----------------------------------------------------------------
