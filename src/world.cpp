@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "broadphase.h"
+#include "toi.h"
 
 namespace orbit {
 
@@ -33,7 +34,9 @@ void World::step() {
   integrateForces();
   detectCollisions();
   solveVelocities();
-  integratePositions();
+  std::vector<double> fraction(bodies_.size(), 1.0);
+  if (settings.continuous) findTimesOfImpact(fraction);
+  integratePositions(fraction);
   correctJointPositions();
   updateSleeping();
   ++stepCount_;
@@ -270,7 +273,60 @@ void World::solveVelocities() {
   }
 }
 
-void World::integratePositions() {
+namespace {
+
+Sweep sweepOf(const Body& b, double dt) {
+  Sweep s;
+  s.position = b.position;
+  s.angle = b.angle;
+  s.velocity = b.isDynamic() && b.awake ? b.velocity : Vec2(0, 0);
+  s.angularVelocity = b.isDynamic() && b.awake ? b.angularVelocity : 0.0;
+  s.dt = dt;
+  return s;
+}
+
+// Box around the whole path of a body during one step.
+AABB sweptBounds(const Body& b, const Sweep& s) {
+  const AABB now = b.aabb();
+  const Vec2 d = s.velocity * s.dt;
+  const double spin = std::fabs(s.angularVelocity) * s.dt * b.shape.boundingRadius();
+  AABB box(minVec(now.lo, now.lo + d), maxVec(now.hi, now.hi + d));
+  return box.expanded(spin);
+}
+
+}  // namespace
+
+// Finds, for every body fast enough to skip past thin obstacles, the fraction of
+// the step it can travel before touching something. Bullets are swept against
+// every body, other fast bodies only against static ones.
+void World::findTimesOfImpact(std::vector<double>& fraction) {
+  const double dt = settings.dt;
+  for (Body& a : bodies_) {
+    if (!a.isDynamic() || !a.awake || a.sensor) continue;
+    const Sweep sa = sweepOf(a, dt);
+    const double travel = length(sa.velocity) * dt + std::fabs(sa.angularVelocity) * dt * a.shape.boundingRadius();
+    if (!a.bullet && travel <= settings.ccdThreshold * a.shape.coreRadius()) continue;
+    ++stats_.ccdBodies;
+    const AABB path = sweptBounds(a, sa);
+    double earliest = 1.0;
+    for (const Body& b : bodies_) {
+      if (b.id == a.id || b.sensor) continue;
+      if (!a.bullet && b.isDynamic()) continue;
+      if (!shouldCollide(a.filter, b.filter)) continue;
+      if (jointPairs_.count(std::make_pair(std::min(a.id, b.id), std::max(a.id, b.id))) != 0) continue;
+      const Sweep sb = sweepOf(b, dt);
+      if (!path.overlaps(sweptBounds(b, sb))) continue;
+      const TimeOfImpact toi = timeOfImpact(a.shape, sa, b.shape, sb);
+      if (toi.hit) earliest = std::min(earliest, toi.t);
+    }
+    if (earliest < 1.0) {
+      fraction[static_cast<std::size_t>(a.id)] = earliest;
+      ++stats_.ccdHits;
+    }
+  }
+}
+
+void World::integratePositions(const std::vector<double>& fraction) {
   const double dt = settings.dt;
   for (Body& b : bodies_) {
     if (!b.isDynamic() || !b.awake) {
@@ -278,8 +334,9 @@ void World::integratePositions() {
       b.torque = 0.0;
       continue;
     }
-    b.position += b.velocity * dt;
-    b.setAngle(b.angle + b.angularVelocity * dt);
+    const double f = fraction[static_cast<std::size_t>(b.id)];
+    b.position += b.velocity * (dt * f);
+    b.setAngle(b.angle + b.angularVelocity * dt * f);
     b.force = {0, 0};
     b.torque = 0.0;
   }

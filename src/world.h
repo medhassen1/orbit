@@ -27,6 +27,8 @@ struct WorldSettings {
   double jointLinearSlop = 0.001;     // position correction stops early once every joint is this close
   double jointBaumgarte = 0.2;        // with no position passes: fraction of joint error removed per step via velocity
   double jointMaxPush = 5.0;          // cap on that corrective velocity
+  bool continuous = true;         // sweep fast bodies so they cannot tunnel through thin geometry
+  double ccdThreshold = 1.0;      // a body is swept once one step moves it further than this fraction of its core radius
   bool allowSleeping = true;
   double sleepLinearTolerance = 0.05;   // m/s below which a body counts as resting
   double sleepAngularTolerance = 0.05;  // rad/s
@@ -60,6 +62,8 @@ struct StepStats {
   int contacts = 0;  // contact points
   int awake = 0;     // dynamic bodies simulated this step
   int islands = 0;   // groups of awake bodies connected by contacts or joints
+  int ccdBodies = 0; // bodies fast enough to be swept this step
+  int ccdHits = 0;   // swept bodies stopped short of an obstacle
 };
 
 class World {
@@ -129,7 +133,8 @@ class World {
   void integrateForces();
   void detectCollisions();
   void solveVelocities();
-  void integratePositions();
+  void findTimesOfImpact(std::vector<double>& fraction);
+  void integratePositions(const std::vector<double>& fraction);
   void correctJointPositions();
   void updateSleeping();
   void emitSensorEvents(const std::set<std::pair<int, int>>& current);
