@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "scene.h"
 #include "world.h"
@@ -80,6 +81,9 @@ void runStack() {
   printStacks("defaults", s);
   s.substeps = 4;
   printStacks("4 substeps", s);
+  s = WorldSettings{};
+  s.relaxIterations = 4;
+  printStacks("4 relax passes", s);
 }
 
 // ---- bounces ----------------------------------------------------------------
@@ -245,30 +249,60 @@ void runWhip() {
 
 // ---- performance -----------------------------------------------------------------------
 
-void runPerf() {
+double perfBalls(const WorldSettings& settings, int& contacts) {
   World w = groundWorld();
+  w.settings = settings;
   BodyDef wl;
   wl.isStatic = true;
   wl.position = {-10.5, 10};
   w.addBody(Shape::box(1, 22), wl);
   wl.position = {10.5, 10};
   w.addBody(Shape::box(1, 22), wl);
-  int n = 0;
   for (int row = 0; row < 10; ++row) {
     for (int col = 0; col < 20; ++col) {
       BodyDef d;
       d.position = {-9.5 + col * 1.0 + (row % 2) * 0.05, 1.0 + row * 1.05};
       d.restitution = 0.1;
       w.addBody(Shape::circle(0.45), d);
-      ++n;
     }
   }
   const auto t0 = std::chrono::steady_clock::now();
   const int steps = 600;
   for (int s = 0; s < steps; ++s) w.step();
   const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-  std::printf("%d balls in a box: %.3f ms per step, %d contacts at the end, %d bodies awake\n", n, ms / steps, w.stats().contacts,
-              w.stats().awake);
+  contacts = w.stats().contacts;
+  return ms / steps;
+}
+
+void runPerf() {
+  std::printf("200 balls dropped into a box, 600 steps\n");
+  std::printf("%-28s %-12s %-10s\n", "settings", "ms / step", "contacts");
+  struct Row {
+    const char* name;
+    WorldSettings s;
+  };
+  std::vector<Row> rows;
+  rows.push_back({"defaults", WorldSettings{}});
+  WorldSettings s = WorldSettings{};
+  s.relaxIterations = 0;
+  rows.push_back({"no relaxation", s});
+  s = WorldSettings{};
+  s.continuous = false;
+  rows.push_back({"no sweeping", s});
+  s = WorldSettings{};
+  s.blockSolver = false;
+  rows.push_back({"no block solver", s});
+  s = WorldSettings{};
+  s.substeps = 4;
+  rows.push_back({"4 substeps", s});
+  s = WorldSettings{};
+  s.solverTolerance = 1e-4;
+  rows.push_back({"tolerance 1e-4", s});
+  for (const Row& r : rows) {
+    int contacts = 0;
+    const double ms = perfBalls(r.s, contacts);
+    std::printf("%-28s %-12.3f %-10d\n", r.name, ms, contacts);
+  }
 }
 
 }  // namespace
