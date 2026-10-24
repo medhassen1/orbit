@@ -26,6 +26,7 @@ struct BodyDef {
   CollisionFilter filter;
   bool sensor = false;      // reports overlaps but never pushes anything
   bool allowSleep = true;
+  bool bullet = false;      // swept against every other body so it cannot tunnel
   std::string name;
 };
 
@@ -57,6 +58,10 @@ struct Body {
   CollisionFilter filter;
   // A sensor detects overlaps (see World::events) without colliding.
   bool sensor = false;
+
+  // A bullet is swept against all bodies, static or not, so a fast bullet cannot
+  // tunnel through a thin dynamic body. Other bodies are swept only against static ones.
+  bool bullet = false;
 
   // Sleeping: an awake body that stays slow long enough is put to sleep with
   // its whole island, and skipped by the simulation until something touches it.

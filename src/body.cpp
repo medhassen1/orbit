@@ -21,6 +21,7 @@ Body Body::create(const Shape& shape, const BodyDef& def) {
   b.filter = def.filter;
   b.sensor = def.sensor;
   b.allowSleep = def.allowSleep;
+  b.bullet = def.bullet;
   b.computeMass();
   if (b.isStatic) {
     b.velocity = {0, 0};
