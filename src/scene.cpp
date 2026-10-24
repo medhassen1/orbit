@@ -341,6 +341,10 @@ Scene parseScene(std::istream& in) {
       expectArgs(line, tok, 1, "warmstart on|off");
       if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "warmstart expects on or off");
       s.warmStarting = tok[1] == "on";
+    } else if (cmd == "impacts") {
+      expectArgs(line, tok, 1, "impacts sequential|simultaneous");
+      if (tok[1] != "sequential" && tok[1] != "simultaneous") throw SceneError(line, "impacts expects sequential or simultaneous");
+      s.sequentialImpacts = tok[1] == "sequential";
     } else if (cmd == "blocksolver") {
       expectArgs(line, tok, 1, "blocksolver on|off");
       if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "blocksolver expects on or off");
