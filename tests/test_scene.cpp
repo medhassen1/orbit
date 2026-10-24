@@ -144,3 +144,15 @@ TEST(scene_rejects_bad_bullets_and_continuous_values) {
   }
   CHECK(threw);
 }
+
+TEST(scene_parses_the_solver_tolerance) {
+  CHECK_NEAR(parseScene("tolerance 0.001\n").world.settings.solverTolerance, 0.001, 1e-12);
+  CHECK_EQ(parseScene("circle radius=1\n").world.settings.solverTolerance, 0.0);
+  bool threw = false;
+  try {
+    parseScene("tolerance -1\n");
+  } catch (const SceneError&) {
+    threw = true;
+  }
+  CHECK(threw);
+}

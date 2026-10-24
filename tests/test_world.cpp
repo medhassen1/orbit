@@ -338,3 +338,59 @@ TEST(world_without_warm_starting_still_holds_a_short_stack) {
   CHECK_NEAR(w.body(ids[2]).position.y, 2.5, 0.1);
   CHECK(w.kineticEnergy() < 0.05);
 }
+
+TEST(solver_statistics_report_passes_and_residual) {
+  World w;
+  BodyDef g;
+  g.isStatic = true;
+  g.position = {0, -0.5};
+  w.addBody(Shape::box(20, 1), g);
+  for (int i = 0; i < 4; ++i) {
+    BodyDef d;
+    d.position = {0, 0.5 + i};
+    w.addBody(Shape::box(1, 1), d);
+  }
+  for (int i = 0; i < 200; ++i) w.step();
+  CHECK_EQ(w.stats().solverIterations, w.settings.iterations);
+  CHECK(w.stats().solverResidual < 1e-3);
+}
+
+TEST(a_tolerance_lets_a_settled_world_stop_iterating_early) {
+  auto passes = [](double tolerance) {
+    World w;
+    w.settings.solverTolerance = tolerance;
+    BodyDef g;
+    g.isStatic = true;
+    g.position = {0, -0.5};
+    w.addBody(Shape::box(20, 1), g);
+    BodyDef d;
+    d.position = {0, 0.5};
+    d.restitution = 0.0;
+    w.addBody(Shape::box(1, 1), d);
+    for (int i = 0; i < 300; ++i) w.step();
+    return w.stats().solverIterations;
+  };
+  CHECK_EQ(passes(0.0), 20);
+  CHECK(passes(1e-6) < 20);
+  CHECK(passes(1e-6) >= 1);
+}
+
+TEST(worlds_with_joints_ignore_the_tolerance) {
+  World w;
+  w.settings.solverTolerance = 1.0;  // huge: would stop at once if joints did not veto it
+  BodyDef a;
+  a.isStatic = true;
+  const int anchor = w.addBody(Shape::box(1, 1), a);
+  BodyDef d;
+  d.position = {2, 0};
+  const int bob = w.addBody(Shape::circle(0.3), d);
+  JointDef j;
+  j.type = JointType::Revolute;
+  j.a = anchor;
+  j.b = bob;
+  j.localAnchorA = {0, 0};
+  j.localAnchorB = w.body(bob).toLocal({0, 0});
+  w.addJoint(j);
+  w.step();
+  CHECK_EQ(w.stats().solverIterations, w.settings.iterations);
+}
