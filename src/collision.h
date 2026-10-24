@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "body.h"
 
 namespace orbit {
@@ -12,6 +14,10 @@ constexpr double kContactMargin = 0.02;
 struct Contact {
   Vec2 point;                // world-space contact position
   double penetration = 0.0;  // overlap depth along the normal; negative = gap within the margin
+  // Names the geometric feature that produced the point (which face is the
+  // reference, which vertex or clip plane made it), so the same physical contact
+  // keeps the same id from step to step. The solver uses it to match cached impulses.
+  std::uint32_t id = 0;
 };
 
 // Contact manifold between two bodies. The normal points from a to b.
