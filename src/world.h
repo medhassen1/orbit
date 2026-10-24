@@ -22,6 +22,11 @@ struct WorldSettings {
   double baumgarte = 0.2;        // fraction of overlap removed per step via velocity
   double maxPushVelocity = 3.0;  // cap on the separating velocity from that correction
   double restitutionThreshold = 1.0;  // impacts slower than this do not bounce
+  // false: all impacts of a step are resolved together, which is stable and keeps
+  // momentum, but a row of touching balls then behaves as one clump.
+  // true: single-point impacts are resolved one at a time, strongest first, so an
+  // impact can travel down a row of touching bodies (Newton's cradle).
+  bool sequentialImpacts = false;
   bool warmStarting = true;           // reuse last step's contact impulses
   bool blockSolver = true;            // solve the two points of a face contact together (a 2x2 LCP) instead of one after the other
   double warmStartDistance = 0.05;    // contacts without a matching feature id are paired with last step's if closer than this
