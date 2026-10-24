@@ -75,7 +75,7 @@ namespace {
 
 const char* const kBodyKeys[] = {"pos",     "angle",    "vel",      "omega",  "density", "friction", "restitution",
                                  "static",  "damping", "spin_damping", "name",     "radius",   "size",   "points",  "repeat",
-                                 "sensor",  "category", "mask",    "group",   "nosleep"};
+                                 "sensor",  "category", "mask",    "group",   "nosleep", "bullet"};
 
 void rejectUnknownKeys(int line, const Options& opts) {
   for (const auto& kv : opts.items) {
@@ -137,6 +137,8 @@ void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const 
   def.isStatic = opts.has("static");
   def.sensor = opts.has("sensor");
   def.allowSleep = !opts.has("nosleep");
+  def.bullet = opts.has("bullet");
+  if (def.bullet && def.isStatic) throw SceneError(line, "a static body cannot be a bullet");
   if (opts.has("category")) def.filter.category = parseMask(line, opts.get("category"), "category");
   if (opts.has("mask")) def.filter.mask = parseMask(line, opts.get("mask"), "mask");
   if (opts.has("group")) {
@@ -348,6 +350,10 @@ Scene parseScene(std::istream& in) {
       scene.view = AABB(lo, hi);
     } else if (cmd == "joint") {
       addJointLine(line, scene, names, tok);
+    } else if (cmd == "continuous") {
+      expectArgs(line, tok, 1, "continuous on|off");
+      if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "continuous expects on or off");
+      s.continuous = tok[1] == "on";
     } else if (cmd == "sleeping") {
       expectArgs(line, tok, 1, "sleeping on|off");
       if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "sleeping expects on or off");
