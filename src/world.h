@@ -23,7 +23,7 @@ struct WorldSettings {
   double maxPushVelocity = 3.0;  // cap on the separating velocity from that correction
   double restitutionThreshold = 1.0;  // impacts slower than this do not bounce
   bool warmStarting = true;           // reuse last step's contact impulses
-  double warmStartDistance = 0.05;    // max drift for matching a contact to last step's
+  double warmStartDistance = 0.05;    // contacts without a matching feature id are paired with last step's if closer than this
   int jointPositionIterations = 8;    // position-correction passes over the joints per step; 0 uses a velocity bias instead
   double jointLinearSlop = 0.001;     // position correction stops early once every joint is this close
   double jointBaumgarte = 0.2;        // with no position passes: fraction of joint error removed per step via velocity
@@ -48,6 +48,7 @@ struct SensorEvent {
 // Impulses solved for one contact point last step, kept for warm starting.
 struct CachedContact {
   Vec2 point;
+  std::uint32_t id = 0;
   double normalImpulse = 0.0;
   double tangentImpulse = 0.0;
 };

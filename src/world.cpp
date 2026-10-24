@@ -137,6 +137,7 @@ namespace {
 // Per-contact data computed once per step and reused by every solver pass.
 struct ContactPoint {
   Vec2 worldPoint;
+  std::uint32_t id = 0;
   Vec2 rA, rB;
   double normalMass = 0.0;
   double tangentMass = 0.0;
@@ -180,22 +181,40 @@ void warmStartConstraint(Constraint& c, const Manifold& m, const std::map<std::p
   const CachedManifold& old = it->second;
   const double matchDistSq = matchDistance * matchDistance;
   bool used[2] = {false, false};
+  int match[2] = {-1, -1};
+  // Same feature id first: a box that slid a little still has the same corner touching.
   for (int i = 0; i < c.count; ++i) {
-    ContactPoint& p = c.points[i];
+    for (int j = 0; j < old.count; ++j) {
+      if (used[j] || old.points[j].id != c.points[i].id) continue;
+      if (c.points[i].id == 0) continue;  // circles and old-style contacts carry no feature id
+      match[i] = j;
+      used[j] = true;
+      break;
+    }
+  }
+  // Then nearest point for anything left over.
+  for (int i = 0; i < c.count; ++i) {
+    if (match[i] >= 0) continue;
     int best = -1;
     double bestDist = matchDistSq;
     for (int j = 0; j < old.count; ++j) {
       if (used[j]) continue;
-      const double d = distanceSq(p.worldPoint, old.points[j].point);
+      const double d = distanceSq(c.points[i].worldPoint, old.points[j].point);
       if (d <= bestDist) {
         bestDist = d;
         best = j;
       }
     }
-    if (best < 0) continue;
-    used[best] = true;
-    p.normalImpulse = old.points[best].normalImpulse;
-    p.tangentImpulse = old.points[best].tangentImpulse;
+    if (best >= 0) {
+      match[i] = best;
+      used[best] = true;
+    }
+  }
+  for (int i = 0; i < c.count; ++i) {
+    if (match[i] < 0) continue;
+    ContactPoint& p = c.points[i];
+    p.normalImpulse = old.points[match[i]].normalImpulse;
+    p.tangentImpulse = old.points[match[i]].tangentImpulse;
     applyImpulse(c, p, c.normal * p.normalImpulse + c.tangent * p.tangentImpulse);
   }
 }
@@ -217,6 +236,7 @@ void World::solveVelocities() {
     for (int i = 0; i < m.count; ++i) {
       ContactPoint& p = c.points[i];
       p.worldPoint = m.contacts[i].point;
+      p.id = m.contacts[i].id;
       p.rA = m.contacts[i].point - c.a->position;
       p.rB = m.contacts[i].point - c.b->position;
       p.normalMass = effectiveMass(*c.a, *c.b, p.rA, p.rB, c.normal);
@@ -290,7 +310,7 @@ void World::solveVelocities() {
     CachedManifold cm;
     cm.count = c.count;
     for (int i = 0; i < c.count; ++i) {
-      cm.points[i] = {c.points[i].worldPoint, c.points[i].normalImpulse, c.points[i].tangentImpulse};
+      cm.points[i] = {c.points[i].worldPoint, c.points[i].id, c.points[i].normalImpulse, c.points[i].tangentImpulse};
     }
     cache_[std::make_pair(c.a->id, c.b->id)] = cm;
   }
