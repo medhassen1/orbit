@@ -25,8 +25,25 @@
 - Renderer: joint glyphs, grey sleeping bodies, dashed sensors; CLI `--events`, `--no-joints`, sleeper and joint statistics; `awake` CSV column.
 - 102 new tests (108 to 210), including pendulum periods and spring frequency against theory, joint drift bounds and sleeping correctness.
 
+### Added in day 3
+- Continuous collision detection: conservative-advancement time of impact, automatic for bodies that move further than their core radius per step, `bullet` bodies swept against everything, touching pairs swept so a fast spin cannot rotate through a wall. No shot tunnels through a 5 cm wall at up to 1000 m/s (it did above 10 m/s).
+- Block solver for two-point contacts as a 2x2 complementarity problem: a tower of 40 boxes stands with no drift or tilt (it failed at 20 before).
+- Restitution measured at the moment of contact: rebound height of an elastic ball went from 1.076 to 1.000 of the drop height at 1 m.
+- Impact impulses are no longer replayed by warm starting; a tight row of balls conserves energy (was 1.7x to 33x).
+- `impacts sequential`: single-point impacts resolved one at a time, so the blow travels down a row of touching bodies.
+- Contact feature ids and warm starting by id; `substeps`; `relax`; soft contacts (`softcontacts`); `baumgarte`, `slop`, `pushlimit`, `tolerance`, `blocksolver`, `continuous` directives.
+- `StepStats`: solver passes, residual, swept bodies and stops; `--stats` prints them. `--motion` draws paths, bullets get an orange outline.
+- Scenes: tower, wall, wall_shot, ballbox, bullet, cradle_tight; `orbit_measure` (`make measure`); docs/SOLVER.md.
+- 86 new tests (210 to 296), including rebound heights across speeds and step sizes, tunnelling at 4 speeds, stacks of 40, tight rows, and determinism for every stress scene.
+
+### Changed in day 3
+- Contact rows live in `contact_constraint.h` and on the world for the whole step; the impulse cache is stored after positions move.
+- Gallery frames regenerated: physics differs by small amounts from day 2.
+
 ### Known limitations
-- Stacks taller than about five boxes topple (block solver planned).
-- Fast bodies can overlap before first contact (continuous detection planned).
-- Very long heavy chains (sixty links) still stretch up to about 10 cm while whipping; more `joint_iterations` reduces it.
+- Staggered stacks (a brick wall) creep at one step per frame; `substeps 4` holds them still.
+- Soft contacts use the one-point rows and do not hold tall stacks; sequential impacts handle single-point contacts only.
+- Rounded polygon corners are not implemented.
+- A swept body loses the remainder of its step after the time of impact.
+- Very long heavy chains (sixty links) stretch up to 3 cm while whipping; four substeps reduce this to 3 mm.
 - Revolute limits are measured in unwrapped angles and cannot span more than one turn.
