@@ -234,3 +234,24 @@ TEST(cli_no_joints_leaves_joint_markers_out_of_frames) {
   }
 }
 
+
+TEST(cli_draws_motion_streaks_and_reports_sweep_statistics) {
+  std::string dir = tempDir("motion");
+  CliOptions o;
+  std::string err;
+  std::string scene = scenesDir() + "/bullet.txt";
+  std::string frames = dir + "/frames";
+  CHECK(parse({scene.c_str(), "--steps", "6", "--every", "6", "--out", frames.c_str(), "--motion", "--stats"}, o, err));
+  CHECK(o.motion);
+  std::ostringstream out, errs;
+  CHECK_EQ(runCli(o, out, errs), 0);
+  const std::string text = out.str();
+  CHECK(text.find("solver ") != std::string::npos);
+  CHECK(text.find("swept body-steps") != std::string::npos);
+  CHECK(text.find("stopped short") != std::string::npos);
+  std::ifstream f(frames + "/frame_00001.svg");
+  std::stringstream svg;
+  svg << f.rdbuf();
+  CHECK(svg.str().find("#fbbf24") != std::string::npos);
+  CHECK(svg.str().find("#f97316") != std::string::npos);
+}

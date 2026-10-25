@@ -1,6 +1,7 @@
 #include <sstream>
 
 #include "render.h"
+#include "scene.h"
 #include "test.h"
 #include "trace.h"
 
@@ -135,4 +136,22 @@ TEST(trace_records_whether_each_body_is_awake) {
   CHECK(csv.find(",ball,") != std::string::npos);
   CHECK(countOf(csv, ",0\n") == 1);   // only the sleeping box
   CHECK(countOf(csv, ",1\n") == 2);   // the ball; the static ground never sleeps
+}
+
+TEST(render_outlines_bullets_and_draws_motion_streaks_on_request) {
+  Scene s = parseScene(
+      "gravity 0 0\n"
+      "view -2 -2 20 2\n"
+      "circle pos=0,0 radius=0.2 vel=300,0 bullet\n"
+      "circle pos=5,1 radius=0.2\n");
+  const AABB view = s.view;
+  const std::string plain = renderSvg(s.world, view);
+  CHECK(plain.find("#f97316") != std::string::npos);  // the bullet outline
+  CHECK(plain.find("#fbbf24") == std::string::npos);  // no streaks unless asked
+  RenderOptions ro;
+  ro.showMotion = true;
+  const std::string moving = renderSvg(s.world, view, ro);
+  std::size_t streaks = 0;
+  for (std::size_t at = moving.find("#fbbf24"); at != std::string::npos; at = moving.find("#fbbf24", at + 1)) ++streaks;
+  CHECK_EQ(static_cast<int>(streaks), 1);  // only the moving body
 }
