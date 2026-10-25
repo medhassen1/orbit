@@ -167,3 +167,60 @@ TEST(substeps_and_relaxation_extend_the_mass_ratio_a_stack_can_take) {
   CHECK(std::fabs(topSag(100.0, 4)) < 0.02);
   CHECK(std::fabs(topSag(100.0, 1, 8)) < 0.02);
 }
+
+namespace {
+
+double sagAtScale(double ratio, double scale) {
+  World w;
+  w.settings.warmStartScale = scale;
+  w.settings.allowSleeping = false;
+  BodyDef g;
+  g.isStatic = true;
+  g.position = {0, -0.5};
+  g.restitution = 0.0;
+  w.addBody(Shape::box(30, 1), g);
+  for (int i = 0; i < 3; ++i) {
+    BodyDef d;
+    d.position = {0, 0.5 + i};
+    d.restitution = 0.0;
+    d.density = i == 2 ? ratio : 1.0;
+    w.addBody(Shape::box(1, 1), d);
+  }
+  for (int s = 0; s < 600; ++s) w.step();
+  return 2.5 - w.body(3).position.y;
+}
+
+}  // namespace
+
+TEST(replaying_less_of_the_last_impulse_tames_a_hundred_to_one_stack) {
+  CHECK_EQ(WorldSettings{}.warmStartScale, 1.0);
+  CHECK(sagAtScale(100.0, 1.0) < -1.0);   // thrown upwards at the default
+  CHECK(sagAtScale(100.0, 0.9) > -0.01);  // calm at 0.9
+  CHECK(sagAtScale(100.0, 0.9) < 0.1);
+  CHECK(sagAtScale(500.0, 0.7) > -0.01);
+}
+
+TEST(a_warm_start_scale_of_zero_is_the_same_as_no_warm_starting) {
+  auto run = [](bool off, double scale) {
+    World w = stackOf(10, true);
+    w.settings.warmStarting = !off;
+    w.settings.warmStartScale = scale;
+    for (int i = 0; i < 200; ++i) w.step();
+    return w.checksum();
+  };
+  CHECK(run(true, 1.0) == run(false, 0.0));
+  CHECK(run(false, 1.0) != run(false, 0.5));
+}
+
+TEST(scene_parses_warmscale) {
+  CHECK_NEAR(parseScene("warmscale 0.8\n").world.settings.warmStartScale, 0.8, 1e-12);
+  for (const char* bad : {"warmscale 1.5\n", "warmscale -0.1\n", "warmscale\n", "warmscale x\n"}) {
+    bool threw = false;
+    try {
+      parseScene(bad);
+    } catch (const SceneError&) {
+      threw = true;
+    }
+    CHECK(threw);
+  }
+}
