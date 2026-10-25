@@ -341,6 +341,10 @@ Scene parseScene(std::istream& in) {
         s.contactDamping = parseNumber(line, tok[2], "softcontacts damping");
         if (s.contactDamping < 0.0) throw SceneError(line, "softcontacts damping must not be negative");
       }
+    } else if (cmd == "warmscale") {
+      expectArgs(line, tok, 1, "warmscale fraction");
+      s.warmStartScale = parseNumber(line, tok[1], "warmscale");
+      if (s.warmStartScale < 0.0 || s.warmStartScale > 1.0) throw SceneError(line, "warmscale must be between 0 and 1");
     } else if (cmd == "baumgarte") {
       expectArgs(line, tok, 1, "baumgarte fraction");
       s.baumgarte = parseNumber(line, tok[1], "baumgarte");
