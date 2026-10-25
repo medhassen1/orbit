@@ -39,6 +39,7 @@ make test                                   # build with -Werror and run the uni
 ./build/orbit scenes/bullet.txt --steps 6 --motion --stats    # fast shots stopped by thin walls
 ./build/orbit scenes/cradle_tight.txt --steps 120 --stats     # a blow travelling down a row of balls
 make measure                                # stacks, bounces, tunnelling, chains: the numbers in docs/SOLVER.md
+make claims                                 # the headline claims of docs/SOLVER.md as pass/fail checks
 ```
 
 ```

@@ -6,7 +6,7 @@ use the speed at the moment of contact, contacts are matched by feature, steps
 can be split into substeps, and a relaxation pass can take the push-out velocity
 back out. This page describes each, lists every setting, and gives the numbers
 that justify them. Every table is produced by `make measure`
-(`tools/measure.cpp`) on the code in this repository; the "before" columns were
+(`tools/measure.cpp`) on the code in this repository, and `make claims` re-checks the headline ones as pass/fail assertions (CI runs it); the "before" columns were
 measured at commit `09a91d4`, the last commit before this work started.
 
 ## The step
