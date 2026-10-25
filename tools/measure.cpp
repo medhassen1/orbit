@@ -247,6 +247,37 @@ void runWhip() {
   }
 }
 
+// ---- brick wall ------------------------------------------------------------------------
+
+void runWall(const std::string& dir) {
+  std::printf("running-bond brick wall (scenes/wall.txt), 20 s: how far the worst brick has crept\n");
+  std::printf("%-26s %-12s %-10s\n", "settings", "creep (m)", "asleep");
+  struct Row {
+    const char* name;
+    int substeps;
+    int iterations;
+    bool block;
+  };
+  for (const Row& r : {Row{"1 step, 20 iterations", 1, 20, true}, Row{"1 step, 40 iterations", 1, 40, true},
+                       Row{"1 step, no block solver", 1, 20, false}, Row{"2 substeps", 2, 20, true}, Row{"4 substeps", 4, 20, true}}) {
+    Scene sc = loadSceneFile(dir + "/wall.txt");
+    World& w = sc.world;
+    w.settings.substeps = r.substeps;
+    w.settings.iterations = r.iterations;
+    w.settings.blockSolver = r.block;
+    const std::vector<Body> start = w.bodies();
+    for (int i = 0; i < 1200; ++i) w.step();
+    double creep = 0.0;
+    int total = 0;
+    for (std::size_t k = 0; k < start.size(); ++k) {
+      if (!start[k].isDynamic()) continue;
+      ++total;
+      creep = std::max(creep, length(w.body(static_cast<int>(k)).position - start[k].position));
+    }
+    std::printf("%-26s %-12.4f %d / %d\n", r.name, creep, w.sleepingCount(), total);
+  }
+}
+
 // ---- performance -----------------------------------------------------------------------
 
 double perfBalls(const WorldSettings& settings, int& contacts) {
@@ -323,6 +354,7 @@ int main(int argc, char** argv) {
     runWhip();
   }
   if (all || a.what == "newton") runNewton();
+  if (all || a.what == "wall") runWall(a.scenes);
   if (all || a.what == "perf") runPerf();
   return 0;
 }
