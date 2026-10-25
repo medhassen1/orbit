@@ -269,6 +269,39 @@ void runWhip() {
   }
 }
 
+// ---- mass ratios -----------------------------------------------------------------------
+
+// A crate whose density is `ratio` times that of the two crates under it. The top
+// crate's height after 10 s is compared with where it should sit: a negative sag
+// means the stack threw it upwards.
+double massRatioSag(double ratio, const WorldSettings& settings) {
+  World w = groundWorld();
+  w.settings = settings;
+  w.settings.allowSleeping = false;
+  for (int i = 0; i < 3; ++i) {
+    BodyDef d;
+    d.position = {0, 0.5 + i};
+    d.restitution = 0.0;
+    d.density = i == 2 ? ratio : 1.0;
+    w.addBody(Shape::box(1, 1), d);
+  }
+  for (int s = 0; s < 600; ++s) w.step();
+  return 2.5 - w.body(3).position.y;
+}
+
+void runMass() {
+  std::printf("heavy crate on two light ones, sag of the top crate after 10 s in metres (negative: thrown upwards)\n");
+  std::printf("%-14s %-12s %-14s %-14s\n", "density ratio", "defaults", "8 relax passes", "4 substeps");
+  WorldSettings relax;
+  relax.relaxIterations = 8;
+  WorldSettings sub;
+  sub.substeps = 4;
+  for (double ratio : {1.0, 5.0, 20.0, 50.0, 100.0, 500.0}) {
+    std::printf("%-14g %-12.3f %-14.3f %-14.3f\n", ratio, massRatioSag(ratio, WorldSettings{}), massRatioSag(ratio, relax),
+                massRatioSag(ratio, sub));
+  }
+}
+
 // ---- brick wall ------------------------------------------------------------------------
 
 void runWall(const std::string& dir) {
@@ -378,6 +411,7 @@ int main(int argc, char** argv) {
   }
   if (all || a.what == "newton") runNewton();
   if (all || a.what == "wall") runWall(a.scenes);
+  if (all || a.what == "mass") runMass();
   if (all || a.what == "perf") runPerf();
   return 0;
 }
