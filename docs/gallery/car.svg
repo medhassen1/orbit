@@ -5,12 +5,12 @@
 <polygon points="312.000,144.000 336.000,144.000 324.000,140.640" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
 <polygon points="408.000,144.000 624.000,144.000 624.000,129.600 504.000,129.600" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
 <polygon points="672.000,144.000 696.000,144.000 696.000,96.000 672.000,96.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
-<polygon points="530.446,113.997 583.246,114.019 583.251,102.019 530.451,101.997" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<circle cx="537.645" cy="120.001" r="9.600" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<line x1="537.645" y1="120.001" x2="528.073" y2="120.730" stroke="#0f172a" stroke-width="1.5"/>
-<circle cx="576.044" cy="120.016" r="9.600" fill="hsl(239,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<line x1="576.044" y1="120.016" x2="566.978" y2="116.858" stroke="#0f172a" stroke-width="1.5"/>
-<circle cx="537.644" cy="120.000" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="576.044" cy="120.016" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<polygon points="535.992,114.000 588.792,114.019 588.796,102.019 535.996,102.000" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<circle cx="543.191" cy="120.003" r="9.600" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="543.191" y1="120.003" x2="533.598" y2="120.372" stroke="#0f172a" stroke-width="1.5"/>
+<circle cx="581.590" cy="120.016" r="9.600" fill="hsl(239,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="581.590" y1="120.016" x2="572.596" y2="116.658" stroke="#0f172a" stroke-width="1.5"/>
+<circle cx="543.190" cy="120.002" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="581.590" cy="120.016" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
 <text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Car  step 230</text>
 </svg>

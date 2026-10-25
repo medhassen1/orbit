@@ -4,21 +4,21 @@
 <polygon points="198.333,420.000 268.333,420.000 268.333,406.000 198.333,406.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
 <polygon points="268.333,420.000 338.333,420.000 338.333,387.333 268.333,387.333" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
 <polygon points="338.333,420.000 408.333,420.000 408.333,368.667 338.333,368.667" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
-<circle cx="243.170" cy="357.578" r="13.067" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<line x1="243.170" y1="357.578" x2="242.143" y2="370.605" stroke="#0f172a" stroke-width="1.5"/>
-<polygon points="186.813,368.065 199.820,390.192 236.028,368.908 223.021,346.781" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="213.842,376.534 223.826,374.142 216.214,342.374 206.230,344.767" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="212.079,399.668 220.172,405.985 240.273,380.235 232.181,373.918" fill="hsl(239,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="160.192,400.101 168.827,407.235 192.605,378.453 183.970,371.320" fill="hsl(16,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="166.323,411.094 174.693,418.535 199.498,390.633 191.127,383.192" fill="hsl(153,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="127.022,399.822 127.375,410.083 164.686,408.798 164.333,398.538" fill="hsl(290,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<polygon points="133.139,409.947 133.212,420.213 170.545,419.948 170.472,409.681" fill="hsl(67,65%,55%)" stroke="#0f172a" stroke-width="1"/>
-<circle cx="231.536" cy="356.662" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="214.030" cy="345.300" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="232.949" cy="377.484" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="189.769" cy="373.094" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="196.864" cy="385.163" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="164.509" cy="403.668" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
-<circle cx="170.508" cy="414.814" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="207.147" cy="292.639" r="13.067" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="207.147" y1="292.639" x2="218.227" y2="285.712" stroke="#0f172a" stroke-width="1.5"/>
+<polygon points="198.135,346.111 223.764,347.490 226.020,305.551 200.391,304.172" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="194.778,342.082 204.699,339.441 196.295,307.874 186.374,310.515" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="204.234,326.499 209.657,335.216 237.394,317.962 231.971,309.244" fill="hsl(239,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="183.320,380.759 193.632,385.131 208.205,350.759 197.893,346.387" fill="hsl(16,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="196.414,380.963 206.609,385.601 222.070,351.620 211.876,346.981" fill="hsl(153,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="172.071,416.871 181.837,420.040 193.359,384.529 183.593,381.360" fill="hsl(290,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="183.405,416.332 192.997,419.992 206.307,385.112 196.716,381.452" fill="hsl(67,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<circle cx="213.331" cy="302.531" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="194.190" cy="310.849" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="231.469" cy="312.854" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="203.960" cy="346.425" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="217.939" cy="347.177" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="188.476" cy="382.945" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
+<circle cx="201.511" cy="383.282" r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.5"/>
 <text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Ragdoll  step 150</text>
 </svg>
