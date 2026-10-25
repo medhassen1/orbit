@@ -13,6 +13,7 @@ number (`line 7: circle needs radius=`).
 | `timestep` | seconds | `1/60` | fixed step; must be in (0, 0.1] |
 | `iterations` | n | `20` | solver passes per step, at least 1 |
 | `warmstart` | `on` or `off` | `on` | reuse last step's contact impulses |
+| `warmscale` | fraction (0 to 1) | `1` | share of last step's impulse that is replayed; below 1 calms stacks with large mass ratios |
 | `view` | `x0 y0 x1 y1` | fit to bodies | world rectangle shown in frames |
 | `sleeping` | `on` or `off` | `on` | let resting islands of bodies fall asleep |
 | `joint_iterations` | n (0 to 100) | `8` | position-correction passes over the joints each step; `0` falls back to a velocity bias |

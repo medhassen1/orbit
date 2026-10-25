@@ -226,20 +226,31 @@ relaxation changed little. Substeps are the fix, so the wall scenes set
 A heavy body resting on light ones is the classic weakness of iterative contact
 solvers. A crate 100 times denser than the two crates under it is thrown 2.3 m
 into the air at the default settings; relaxation or substeps fix 100:1, and 500:1
-is beyond every setting here.
+needs `warmscale 0.7` at 500:1.
 
 ```
 heavy crate on two light ones, sag of the top crate after 10 s (metres, negative: thrown upwards)
-density ratio  defaults   8 relax passes  4 substeps
-1              0.000      0.000           0.000
-5              0.001      0.001           0.000
-20             0.005      0.004           0.000
-50             0.006      0.008           0.001
-100            -2.313     0.010           0.002
-500            -11.880    -3.999          -7.996
+density ratio  defaults   warm x0.9   warm x0.7   8 relax passes   4 substeps
+1              0.000      0.001       0.003       0.000            0.000
+5              0.001      0.010       0.011       0.001            0.000
+20             0.005      0.012       0.017       0.004            0.000
+50             0.006      0.016       0.029       0.008            0.001
+100            -2.313     0.023       0.050       0.010            0.002
+500            -11.880    -1.779      0.213       -3.999           -7.996
 ```
 
-Keep mass ratios under about 50:1, or use four substeps, when a stack matters.
+Replaying less of the previous step's impulse (`warmscale`) is the only setting
+that also copes with 500:1, because the pops come from replaying a large impulse
+into a configuration that has changed. It costs sag in tall stacks:
+
+```
+unit boxes, sag of the top box after 600 steps (metres)
+boxes     16      24      32      40
+warmscale 1.0     0.017   0.039   0.064   0.164
+warmscale 0.9     0.076   0.136   0.234   0.142
+```
+
+Keep mass ratios under about 50:1 at the defaults; use `warmscale 0.9` (or four substeps) up to 100:1 and `warmscale 0.7` beyond.
 
 ## Relaxation
 
@@ -277,6 +288,7 @@ gentler response is wanted.
 | `pushlimit v` | `maxPushVelocity` | 3 | cap on the push-out velocity, m/s |
 | `tolerance x` | `solverTolerance` | 0 | stop passes early when no impulse changes by more than this (ignored when joints exist) |
 | `warmstart on\|off` | `warmStarting` | on | replay last step's impulses |
+| `warmscale f` | `warmStartScale` | 1 | fraction of last step's impulse that is replayed |
 | `joint_iterations n` | `jointPositionIterations` | 8 | joint position passes per step |
 
 `bullet` is a body option. On the command line `--substeps N` and `--no-sweep`
@@ -316,7 +328,7 @@ bodies fall asleep sooner.
   them.
 * Sequential impacts apply to single-point contacts only.
 * Staggered stacks (brick walls) need substeps to be perfectly still.
-* Mass ratios above about 50:1 in a stack need substeps or relaxation; 500:1 fails with every setting.
+* Mass ratios above about 50:1 in a stack need `warmscale`, substeps or relaxation; 500:1 needs `warmscale 0.7`.
 * Rounded polygon corners (a polygon "radius") are not implemented; the narrow
   phase would need vertex normals in the separating axis test.
 * A bullet is swept against everything, which costs a pass over the world per
