@@ -2,7 +2,10 @@
 // gains, whether fast bodies tunnel, and how long a step takes. The numbers in
 // docs/SOLVER.md come from this program.
 //
-//   orbit_measure [stack|bounce|tunnel|cradle|chain|perf|all] [--scenes DIR]
+//   orbit_measure [stack|bounce|tunnel|newton|cradle|chain|wall|mass|perf|all|check] [--scenes DIR]
+//
+// `check` runs the headline claims of docs/SOLVER.md as pass/fail assertions and
+// exits non-zero if one fails; CI runs it.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -397,6 +400,64 @@ void runPerf() {
   }
 }
 
+// ---- check mode ----------------------------------------------------------------------------
+
+struct Checker {
+  int failures = 0;
+  void expect(bool ok, const char* what, double value) {
+    std::printf("%s %-62s %g\n", ok ? "ok  " : "FAIL", what, value);
+    if (!ok) ++failures;
+  }
+};
+
+// The headline claims of docs/SOLVER.md as pass/fail assertions, so CI notices if one stops being true.
+int runCheck(const std::string& dir) {
+  Checker c;
+  const StackResult tall = measureStack(40, WorldSettings{}, 600);
+  c.expect(tall.standing && tall.tilt < 0.5, "a stack of 40 boxes stands (tilt in degrees)", tall.tilt);
+  c.expect(tall.sink < 0.3, "...and sags less than 30 cm (metres)", tall.sink);
+  for (double h : {1.0, 10.0, 30.0}) {
+    const double r = bounceRatio(h, 1.0 / 60.0);
+    char label[96];
+    std::snprintf(label, sizeof label, "an elastic ball dropped from %g m rebounds to its height (ratio)", h);
+    c.expect(r > 0.99 && r < 1.01, label, r);
+  }
+  for (double v : {30.0, 300.0, 1000.0}) {
+    char label[96];
+    std::snprintf(label, sizeof label, "a %g m/s shot does not tunnel through a 5 cm wall", v);
+    c.expect(!tunnels(v, 0.05, false, 1), label, v);
+  }
+  for (bool sequential : {false, true}) {
+    World w;
+    w.settings.gravity = {0, 0};
+    w.settings.sequentialImpacts = sequential;
+    for (int i = 0; i < 5; ++i) {
+      BodyDef d;
+      d.position = {i * 1.0, 0};
+      d.restitution = 1.0;
+      d.friction = 0.0;
+      if (i == 0) d.velocity = {5, 0};
+      w.addBody(Shape::circle(0.5), d);
+    }
+    const double e0 = w.kineticEnergy();
+    for (int i = 0; i < 240; ++i) w.step();
+    c.expect(w.kineticEnergy() / e0 > 0.98 && w.kineticEnergy() / e0 < 1.02,
+             sequential ? "sequential impacts conserve energy in a tight row (ratio)" : "simultaneous impacts conserve energy in a tight row (ratio)",
+             w.kineticEnergy() / e0);
+    if (sequential) c.expect(std::fabs(w.body(4).velocity.x - 5.0) < 1e-6, "...and the last ball leaves at the striker's speed (m/s)", w.body(4).velocity.x);
+  }
+  WorldSettings four;
+  four.substeps = 4;
+  c.expect(chainError(60, 8, 4) < 0.01, "a 60 link chain stays within 1 cm with 4 substeps (metres)", chainError(60, 8, 4));
+  c.expect(sceneJointError(dir + "/whip.txt", 1, 8, 300) > 3.0 * sceneJointError(dir + "/whip.txt", 4, 8, 300),
+           "substeps cut the whip's joint error by more than 3x (ratio of errors)",
+           sceneJointError(dir + "/whip.txt", 1, 8, 300) / sceneJointError(dir + "/whip.txt", 4, 8, 300));
+  c.expect(massRatioSag(100.0, four) > -0.01 && massRatioSag(100.0, four) < 0.05, "a 100:1 stack stands with 4 substeps (sag in metres)",
+           massRatioSag(100.0, four));
+  std::printf("%d failure%s\n", c.failures, c.failures == 1 ? "" : "s");
+  return c.failures == 0 ? 0 : 1;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -405,6 +466,7 @@ int main(int argc, char** argv) {
     if (!std::strcmp(argv[i], "--scenes") && i + 1 < argc) a.scenes = argv[++i];
     else a.what = argv[i];
   }
+  if (a.what == "check") return runCheck(a.scenes);
   const bool all = a.what == "all";
   if (all || a.what == "stack") runStack();
   if (all || a.what == "bounce") runBounce();
