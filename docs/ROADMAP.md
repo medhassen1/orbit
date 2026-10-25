@@ -25,8 +25,17 @@
 - [x] Scenes: pendulums, rope bridge, car, ragdoll, gate, pile, slider
 
 ## Day 3 - Solver quality
-- [ ] Continuous collision detection for fast bodies
-- [ ] Block solver for two-point manifolds (needed for stacks taller than five boxes)
+- [x] Continuous collision detection for fast bodies (conservative advancement), `bullet` bodies, touching-pair sweeps
+- [x] Block solver for two-point manifolds: stacks of forty boxes stand (the old limit was sixteen)
+- [x] Restitution measured at the moment of contact: an elastic ball returns to its drop height (was up to 7.6% too high)
+- [x] Impact impulses no longer replayed as warm starts; tight rows of balls conserve energy
+- [x] Sequential impacts for a real Newton's cradle (`impacts sequential`)
+- [x] Feature ids on polygon contacts, warm starting by id
+- [x] `substeps`, `relax`, soft contacts, `baumgarte` / `slop` / `pushlimit` / `tolerance` directives
+- [x] Solver statistics in `--stats`; bullet outlines and `--motion` streaks in SVG
+- [x] Stress scenes (tower, wall, cannonball, ball box, bullets, tight cradle) and `orbit_measure`
+- [x] docs/SOLVER.md with measured tables
+- [ ] Rounded polygon corners (a polygon radius): needs vertex normals in the separating axis test; moved to day 4
 
 ## Day 4 - Extra features
 - [ ] Springs and soft-body chains
