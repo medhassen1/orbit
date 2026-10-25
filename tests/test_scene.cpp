@@ -156,3 +156,33 @@ TEST(scene_parses_the_solver_tolerance) {
   }
   CHECK(threw);
 }
+
+TEST(scene_parses_the_contact_tuning_directives) {
+  Scene s = parseScene("baumgarte 0.1\nslop 0.01\npushlimit 2\n");
+  CHECK_NEAR(s.world.settings.baumgarte, 0.1, 1e-12);
+  CHECK_NEAR(s.world.settings.slop, 0.01, 1e-12);
+  CHECK_NEAR(s.world.settings.maxPushVelocity, 2.0, 1e-12);
+  for (const char* bad : {"baumgarte 2\n", "baumgarte -0.1\n", "slop 0.5\n", "slop -1\n", "pushlimit -3\n", "pushlimit\n"}) {
+    bool threw = false;
+    try {
+      parseScene(bad);
+    } catch (const SceneError&) {
+      threw = true;
+    }
+    CHECK(threw);
+  }
+}
+
+TEST(slop_sets_how_much_overlap_is_left_alone) {
+  // A box that starts 3 cm inside the floor is pushed out when slop is tiny and left where it is when slop is large.
+  auto overlapAfter = [](const char* tuning) {
+    Scene s = parseScene(std::string(tuning) +
+                         "sleeping off\n"
+                         "box pos=0,-0.5 size=20,1 static\n"
+                         "box pos=0,0.47 size=1,1 restitution=0\n");
+    for (int i = 0; i < 120; ++i) s.world.step();
+    return 0.5 - s.world.body(1).position.y;  // how far below its resting height it sits
+  };
+  CHECK(overlapAfter("slop 0.001\n") < 0.005);
+  CHECK(overlapAfter("slop 0.05\n") > 0.02);
+}
