@@ -27,6 +27,14 @@ jobs:
           ./build/orbit scenes/car.txt --steps 120 --stats
           ./build/orbit scenes/pile.txt --steps 400 --stats
           ./build/orbit scenes/gate.txt --steps 120 --events
+      - name: Smoke test sweeping, the block solver and impacts
+        run: |
+          ./build/orbit scenes/bullet.txt --steps 120 --stats
+          ./build/orbit scenes/tower.txt --steps 300 --stats
+          ./build/orbit scenes/wall.txt --steps 300 --stats
+          ./build/orbit scenes/cradle_tight.txt --steps 120 --stats
+          ./build/orbit_measure tunnel
+          ./build/orbit_measure newton
 
   sanitizers:
     runs-on: ubuntu-latest
