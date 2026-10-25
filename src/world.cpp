@@ -65,6 +65,7 @@ void World::stepOnce() {
   storeContactCache();
   correctJointPositions();
   updateSleeping();
+  constraints_.clear();  // the rows hold pointers into bodies_, so never leave them behind
 }
 
 void World::integrateForces() {
