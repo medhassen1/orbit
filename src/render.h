@@ -12,6 +12,7 @@ struct RenderOptions {
   bool showContacts = false;  // draw contact points and normals
   bool showAabbs = false;     // draw each body's bounding box
   bool showJoints = true;     // draw joints: pins, rods, springs, rails and welds
+  bool showMotion = false;    // draw the path each moving body covers during the next step
   std::string label;          // text drawn in the top-left corner
 };
 

@@ -129,8 +129,14 @@ std::string renderSvg(const World& world, const AABB& view, const RenderOptions&
   for (const Body& b : world.bodies()) {
     const bool sensor = b.sensor;
     const std::string color = sensor ? "#38bdf8" : colorFor(b);
+    // Bullets get an orange outline so the swept bodies stand out.
     const std::string style = sensor ? "fill-opacity=\"0.12\" stroke=\"#38bdf8\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\""
-                                     : "stroke=\"#0f172a\" stroke-width=\"1\"";
+                              : b.bullet ? "stroke=\"#f97316\" stroke-width=\"2.5\""
+                                         : "stroke=\"#0f172a\" stroke-width=\"1\"";
+    if (options.showMotion && b.isDynamic() && b.awake && lengthSq(b.velocity) > 1e-12) {
+      const Vec2 end = b.position + b.velocity * world.settings.dt;
+      line(out, proj, b.position, end, "#fbbf24", 2.0, "4 3");
+    }
     if (options.showAabbs) {
       AABB a = b.aabb();
       out << "<rect x=\"" << fmt(proj.x(a.lo.x)) << "\" y=\"" << fmt(proj.y(a.hi.y)) << "\" width=\""
