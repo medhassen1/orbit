@@ -1,6 +1,8 @@
-# Fast shots at thin obstacles. The shots move 10 to 20 m per step; without
-# sweeping they would pass straight through. The top one is stopped by a 5 cm wall;
-# the bottom one is a bullet and meets a light plate that is free to move.
+# Fast shots at thin obstacles. The shots move 10 to 15 m per step, 200 times the
+# thickness of the wall, so without sweeping (--no-sweep) they end up inside it and
+# are thrown out of whichever face is nearer, or pass straight through. The top one
+# is stopped by a 5 cm wall; the bottom one is a bullet and meets a light plate that
+# is free to move.
 title Bullets
 gravity 0 0
 view -2 -6 24 6
