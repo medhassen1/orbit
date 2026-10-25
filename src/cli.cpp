@@ -32,6 +32,7 @@ const char* usageText() {
          "  --cols N        ASCII preview width (default 72)\n"
          "  --rows N        ASCII preview height (default 24)\n"
          "  --aabbs         draw bounding boxes in SVG frames\n"
+         "  --motion        draw the path each body covers in the next step (bullets have orange outlines)\n"
          "  --csv FILE      write a CSV trace of every body at every frame step\n"
          "  --contacts      draw contact points in SVG frames\n"
          "  --ascii         print the final state as text art\n"
@@ -85,6 +86,8 @@ bool parseArgs(int argc, const char* const* argv, CliOptions& out, std::string& 
       out.hideJoints = true;
     } else if (a == "--aabbs") {
       out.aabbs = true;
+    } else if (a == "--motion") {
+      out.motion = true;
     } else if (a == "--steps" || a == "--every" || a == "--width" || a == "--cols" || a == "--rows" || a == "--fps") {
       const char* v = value(a.c_str());
       if (!v) return false;
@@ -193,6 +196,7 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   ro.showContacts = o.contacts;
   ro.showAabbs = o.aabbs;
   ro.showJoints = !o.hideJoints;
+  ro.showMotion = o.motion;
   std::vector<std::string> htmlFrames;
   const bool wantFrames = !o.outDir.empty() || !o.htmlPath.empty();
   const double e0 = world.totalEnergy();

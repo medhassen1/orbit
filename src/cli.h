@@ -24,6 +24,7 @@ struct CliOptions {
   bool stats = false;
   bool events = false;       // print the sensor event log
   bool hideJoints = false;   // leave joints out of SVG frames
+  bool motion = false;       // draw each body's path over the next step in SVG frames
   bool help = false;
   bool version = false;
 };
