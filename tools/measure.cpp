@@ -315,8 +315,8 @@ void runPerf() {
   std::vector<Row> rows;
   rows.push_back({"defaults", WorldSettings{}});
   WorldSettings s = WorldSettings{};
-  s.relaxIterations = 0;
-  rows.push_back({"no relaxation", s});
+  s.relaxIterations = 4;
+  rows.push_back({"4 relax passes", s});
   s = WorldSettings{};
   s.continuous = false;
   rows.push_back({"no sweeping", s});
