@@ -105,7 +105,7 @@ double y = world.body(id).position.y;
 orbit <scene.txt> [--steps N] [--dt S] [--out DIR] [--every N] [--width PX]
       [--html FILE] [--fps N] [--csv FILE] [--contacts] [--aabbs]
       [--ascii] [--cols N] [--rows N] [--checksum] [--stats]
-      [--events] [--no-joints] [--motion]
+      [--events] [--no-joints] [--motion] [--substeps N] [--no-sweep]
 ```
 
 `--stats` also reports how many bodies are asleep, the joint count and the
@@ -146,7 +146,7 @@ w.sleepingCount();  w.wake(b);  w.stats().islands;
 src/        engine, scene parser, renderers and the CLI
 scenes/     example scenes (stack, pyramid, billiards, ramp, bounce, dominoes, cradle, tumble, seesaw,
             pendulums, rope, car, ragdoll, gate, pile, slider, tower, wall, wall_shot, ballbox,
-            cradle_tight, bullet)
+            cradle_tight, bullet, whip)
 tools/      orbit_measure: the stack, bounce, tunnelling, impact, chain, wall and timing experiments
 scripts/    gallery and bridge-scene generators
 tests/      unit and scene-level tests with a tiny built-in harness
