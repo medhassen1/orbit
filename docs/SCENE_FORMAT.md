@@ -16,6 +16,18 @@ number (`line 7: circle needs radius=`).
 | `view` | `x0 y0 x1 y1` | fit to bodies | world rectangle shown in frames |
 | `sleeping` | `on` or `off` | `on` | let resting islands of bodies fall asleep |
 | `joint_iterations` | n (0 to 100) | `8` | position-correction passes over the joints each step; `0` falls back to a velocity bias |
+| `substeps` | n (1 to 64) | `1` | split each step into n smaller steps; stiffer stacks and joints, proportionally slower |
+| `continuous` | `on` or `off` | `on` | sweep fast bodies and bullets so they cannot tunnel |
+| `blocksolver` | `on` or `off` | `on` | solve the two points of a face contact together |
+| `impacts` | `sequential` or `simultaneous` | `simultaneous` | resolve single-point impacts one at a time so a blow can travel down a row of touching bodies |
+| `relax` | n (0 to 100) | `0` | extra contact passes after positions move, without the push-out velocity |
+| `softcontacts` | `hertz [damping]` | off | soft (spring-like) overlap response; `hertz` 0 turns it off |
+| `baumgarte` | fraction (0 to 1) | `0.2` | share of overlap removed per step by the push-out velocity |
+| `slop` | metres (0 to 0.1) | `0.005` | overlap tolerated before pushing out |
+| `pushlimit` | m/s | `3` | cap on the push-out velocity |
+| `tolerance` | impulse | `0` | stop solver passes early once no contact impulse changes by more than this; ignored when the scene has joints |
+
+See [SOLVER.md](SOLVER.md) for what each does and the measurements behind the defaults.
 
 ## Bodies
 
@@ -49,6 +61,7 @@ from (0,0) to (2,2) with `pos=10,0` spans (10,0) to (12,2).
 | `mask` | number | `0xFFFFFFFF` | bit mask of the categories it collides with |
 | `group` | integer | `0` | shared non-zero group overrides masks: positive always collides, negative never |
 | `nosleep` | flag | off | keep this body (and so its whole island) awake |
+| `bullet` | flag | off | sweep this body against every other body, static or dynamic, so it cannot tunnel through a thin one; not allowed on static bodies |
 
 Body names must be unique: joints refer to bodies by name, and a body can also
 be addressed by its index (the order of the lines, starting at 0). A `repeat`
@@ -149,3 +162,18 @@ Every error names the line: `line 12: unknown body 'wheel' for b= (use a body
 name or its index)`. Joint errors cover unknown bodies, a body joined to itself,
 missing or misplaced options (`limit` on a weld, `rope` on a revolute joint), a
 zero axis, `lower > upper`, and a rope that is also a spring.
+
+## Continuous collision
+
+Bodies that would move further than their core radius in one step (the largest
+circle about the centre that fits inside the body) are swept against static
+bodies automatically. Mark a body `bullet` to sweep it against dynamic bodies
+too, for example a fast shot at a light plate:
+
+```
+box    pos=10,-3 size=0.05,4 density=0.2 restitution=0 name=plate
+circle pos=0,-3 radius=0.1 vel=900,0 restitution=0 bullet name=shot
+```
+
+`scenes/bullet.txt` shows both cases; `orbit scenes/bullet.txt --stats --motion`
+prints how many body-steps were swept and draws each body's path.
