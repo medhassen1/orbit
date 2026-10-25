@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760.000" height="350.769" viewBox="0 0 760.000 350.769">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="350.038,146.154 351.500,146.154 351.500,29.231 350.038,29.231" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<line x1="347.115" y1="87.692" x2="347.408" y2="87.692" stroke="#fbbf24" stroke-width="2.000" stroke-dasharray="4 3"/>
+<circle cx="347.115" cy="87.692" r="2.923" fill="hsl(137,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="347.115" y1="87.692" x2="350.038" y2="87.692" stroke="#0f172a" stroke-width="1.5"/>
+<line x1="543.520" y1="263.077" x2="736.271" y2="263.077" stroke="#fbbf24" stroke-width="2.000" stroke-dasharray="4 3"/>
+<polygon points="542.789,321.538 544.251,321.538 544.251,204.615 542.789,204.615" fill="hsl(274,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="539.866" y1="263.077" x2="732.910" y2="263.077" stroke="#fbbf24" stroke-width="2.000" stroke-dasharray="4 3"/>
+<circle cx="539.866" cy="263.077" r="2.923" fill="hsl(51,65%,55%)" stroke="#f97316" stroke-width="2.5"/>
+<line x1="539.866" y1="263.077" x2="542.789" y2="263.077" stroke="#0f172a" stroke-width="1.5"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Bullets  step 2</text>
+</svg>

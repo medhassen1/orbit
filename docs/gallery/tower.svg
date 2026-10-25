@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420.000" height="630.000" viewBox="0 0 420.000 630.000">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="-420.000,630.000 840.000,630.000 840.000,588.000 -420.000,588.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,588.000 231.000,588.000 231.000,546.000 189.000,546.000" fill="hsl(137,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,546.048 231.000,546.048 231.000,504.048 189.000,504.048" fill="hsl(274,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,504.097 231.000,504.097 231.000,462.097 189.000,462.097" fill="hsl(51,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,462.144 231.000,462.144 231.000,420.144 189.000,420.144" fill="hsl(188,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,420.189 231.000,420.189 231.000,378.189 189.000,378.189" fill="hsl(325,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,378.232 231.000,378.232 231.000,336.232 189.000,336.232" fill="hsl(102,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,336.270 231.000,336.270 231.000,294.270 189.000,294.270" fill="hsl(239,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,294.305 231.000,294.305 231.000,252.305 189.000,252.305" fill="hsl(16,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,252.334 231.000,252.334 231.000,210.334 189.000,210.334" fill="hsl(153,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,210.357 231.000,210.357 231.000,168.357 189.000,168.357" fill="hsl(290,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,168.375 231.000,168.375 231.000,126.375 189.000,126.375" fill="hsl(67,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="189.000,126.387 231.000,126.387 231.000,84.387 189.000,84.387" fill="hsl(204,18%,42%)" stroke="#0f172a" stroke-width="1"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Tower of twelve  step 300</text>
+</svg>
