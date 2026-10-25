@@ -239,6 +239,28 @@ double chainError(int links, int jointIterations, int substeps) {
   return worst;
 }
 
+double sceneJointError(const std::string& path, int substeps, int jointIterations, int steps) {
+  Scene s = loadSceneFile(path);
+  s.world.settings.substeps = substeps;
+  s.world.settings.jointPositionIterations = jointIterations;
+  double worst = 0.0;
+  for (int i = 0; i < steps; ++i) {
+    s.world.step();
+    for (const Joint& j : s.world.joints()) worst = std::max(worst, j.positionError(s.world.bodies()));
+  }
+  return worst;
+}
+
+void runWhipScene(const std::string& dir) {
+  std::printf("scenes/whip.txt (30 links and a weight), worst joint error over 5 s (metres)\n");
+  std::printf("%-28s %-10s\n", "settings", "error");
+  const std::string path = dir + "/whip.txt";
+  std::printf("%-28s %-10.4f\n", "1 step, 8 passes", sceneJointError(path, 1, 8, 300));
+  std::printf("%-28s %-10.4f\n", "1 step, 30 passes", sceneJointError(path, 1, 30, 300));
+  std::printf("%-28s %-10.4f\n", "2 substeps, 8 passes", sceneJointError(path, 2, 8, 300));
+  std::printf("%-28s %-10.4f\n", "4 substeps, 8 passes", sceneJointError(path, 4, 8, 300));
+}
+
 void runWhip() {
   std::printf("chain pinned at one end, released from horizontal: worst joint error over 5 s\n");
   std::printf("%-7s %-22s %-22s %-22s\n", "links", "8 passes, 1 step", "30 passes, 1 step", "8 passes, 4 substeps");
@@ -352,6 +374,7 @@ int main(int argc, char** argv) {
   if (all || a.what == "chain") {
     runChain(a.scenes);
     runWhip();
+    runWhipScene(a.scenes);
   }
   if (all || a.what == "newton") runNewton();
   if (all || a.what == "wall") runWall(a.scenes);
