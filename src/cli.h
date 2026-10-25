@@ -12,6 +12,8 @@ struct CliOptions {
   std::string outDir;         // directory for SVG frames; empty = no frames
   std::string csvPath;        // CSV trace file; empty = none
   double dt = 0.0;            // override timestep when > 0
+  int substeps = 0;           // override the scene's substeps when > 0
+  bool noSweep = false;       // turn continuous collision detection off
   int width = 800;
   int cols = 72;              // ASCII preview size
   int rows = 24;

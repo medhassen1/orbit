@@ -24,6 +24,8 @@ const char* usageText() {
          "options:\n"
          "  --steps N       number of simulation steps (default 300)\n"
          "  --dt SECONDS    override the scene timestep\n"
+         "  --substeps N    split every step into N smaller ones (overrides the scene)\n"
+         "  --no-sweep      turn continuous collision detection off\n"
          "  --out DIR       write SVG frames to DIR (frame_00000.svg, ...)\n"
          "  --every N       write a frame every N steps (default 1)\n"
          "  --width PX      SVG width in pixels (default 800)\n"
@@ -88,6 +90,15 @@ bool parseArgs(int argc, const char* const* argv, CliOptions& out, std::string& 
       out.aabbs = true;
     } else if (a == "--motion") {
       out.motion = true;
+    } else if (a == "--no-sweep") {
+      out.noSweep = true;
+    } else if (a == "--substeps") {
+      const char* v = value("--substeps");
+      if (!v) return false;
+      if (!parseInt(v, 1, 64, out.substeps)) {
+        error = "--substeps expects an integer between 1 and 64";
+        return false;
+      }
     } else if (a == "--steps" || a == "--every" || a == "--width" || a == "--cols" || a == "--rows" || a == "--fps") {
       const char* v = value(a.c_str());
       if (!v) return false;
@@ -170,6 +181,8 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   }
   World& world = scene.world;
   if (o.dt > 0.0) world.settings.dt = o.dt;
+  if (o.substeps > 0) world.settings.substeps = o.substeps;
+  if (o.noSweep) world.settings.continuous = false;
   const AABB view = scene.hasView ? scene.view : fitView(world);
 
   std::ofstream csvFile;
