@@ -84,6 +84,9 @@ void runStack() {
   s = WorldSettings{};
   s.relaxIterations = 4;
   printStacks("4 relax passes", s);
+  s = WorldSettings{};
+  s.warmStartScale = 0.9;
+  printStacks("warm start scale 0.9", s);
 }
 
 // ---- bounces ----------------------------------------------------------------
@@ -291,14 +294,17 @@ double massRatioSag(double ratio, const WorldSettings& settings) {
 
 void runMass() {
   std::printf("heavy crate on two light ones, sag of the top crate after 10 s in metres (negative: thrown upwards)\n");
-  std::printf("%-14s %-12s %-14s %-14s\n", "density ratio", "defaults", "8 relax passes", "4 substeps");
+  std::printf("%-14s %-10s %-12s %-12s %-14s %-12s\n", "density ratio", "defaults", "warm x0.9", "warm x0.7", "8 relax passes", "4 substeps");
   WorldSettings relax;
   relax.relaxIterations = 8;
   WorldSettings sub;
   sub.substeps = 4;
+  WorldSettings w9, w7;
+  w9.warmStartScale = 0.9;
+  w7.warmStartScale = 0.7;
   for (double ratio : {1.0, 5.0, 20.0, 50.0, 100.0, 500.0}) {
-    std::printf("%-14g %-12.3f %-14.3f %-14.3f\n", ratio, massRatioSag(ratio, WorldSettings{}), massRatioSag(ratio, relax),
-                massRatioSag(ratio, sub));
+    std::printf("%-14g %-10.3f %-12.3f %-12.3f %-14.3f %-12.3f\n", ratio, massRatioSag(ratio, WorldSettings{}), massRatioSag(ratio, w9),
+                massRatioSag(ratio, w7), massRatioSag(ratio, relax), massRatioSag(ratio, sub));
   }
 }
 
