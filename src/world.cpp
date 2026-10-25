@@ -156,7 +156,7 @@ Vec2 relativeVelocity(const Constraint& c, const ContactPoint& p) {
 }
 
 void warmStartConstraint(Constraint& c, const Manifold& m, const std::map<std::pair<int, int>, CachedManifold>& cache,
-                         double matchDistance) {
+                         double matchDistance, double scale) {
   const auto it = cache.find(std::make_pair(m.a, m.b));
   if (it == cache.end()) return;
   const CachedManifold& old = it->second;
@@ -194,8 +194,8 @@ void warmStartConstraint(Constraint& c, const Manifold& m, const std::map<std::p
   for (int i = 0; i < c.count; ++i) {
     if (match[i] < 0) continue;
     ContactPoint& p = c.points[i];
-    p.normalImpulse = old.points[match[i]].normalImpulse;
-    p.tangentImpulse = old.points[match[i]].tangentImpulse;
+    p.normalImpulse = old.points[match[i]].normalImpulse * scale;
+    p.tangentImpulse = old.points[match[i]].tangentImpulse * scale;
     applyImpulse(c, p, c.normal * p.normalImpulse + c.tangent * p.tangentImpulse);
   }
 }
@@ -392,7 +392,7 @@ void World::solveVelocities() {
       }
     }
     if (settings.blockSolver && settings.contactHertz <= 0.0 && c.count == 2) prepareBlock(c);
-    if (settings.warmStarting) warmStartConstraint(c, m, cache_, settings.warmStartDistance);
+    if (settings.warmStarting) warmStartConstraint(c, m, cache_, settings.warmStartDistance, settings.warmStartScale);
     constraints.push_back(c);
   }
 

@@ -32,6 +32,7 @@ struct WorldSettings {
   // impact can travel down a row of touching bodies (Newton's cradle).
   bool sequentialImpacts = false;
   bool warmStarting = true;           // reuse last step's contact impulses
+  double warmStartScale = 1.0;        // fraction of last step's impulse replayed; below 1 tames heavy-on-light stacks, at some cost in sag
   int relaxIterations = 0;            // extra contact passes after positions move, with the push-out velocity removed (0 turns relaxation off)
   bool blockSolver = true;            // solve the two points of a face contact together (a 2x2 LCP) instead of one after the other
   double warmStartDistance = 0.05;    // contacts without a matching feature id are paired with last step's if closer than this
