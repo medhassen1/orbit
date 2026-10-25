@@ -128,3 +128,42 @@ TEST(scene_parses_the_blocksolver_directive) {
   }
   CHECK(threw);
 }
+
+namespace {
+
+double topSag(double ratio, int substeps, int relax = 0) {
+  World w;
+  w.settings.substeps = substeps;
+  w.settings.relaxIterations = relax;
+  w.settings.allowSleeping = false;
+  BodyDef g;
+  g.isStatic = true;
+  g.position = {0, -0.5};
+  g.restitution = 0.0;
+  w.addBody(Shape::box(30, 1), g);
+  for (int i = 0; i < 3; ++i) {
+    BodyDef d;
+    d.position = {0, 0.5 + i};
+    d.restitution = 0.0;
+    d.density = i == 2 ? ratio : 1.0;
+    w.addBody(Shape::box(1, 1), d);
+  }
+  for (int s = 0; s < 600; ++s) w.step();
+  return 2.5 - w.body(3).position.y;
+}
+
+}  // namespace
+
+TEST(a_heavy_crate_on_light_ones_stays_put_up_to_fifty_to_one) {
+  for (double ratio : {1.0, 5.0, 20.0, 50.0}) {
+    const double sag = topSag(ratio, 1);
+    CHECK(sag > -0.01);
+    CHECK(sag < 0.02);
+  }
+}
+
+TEST(substeps_and_relaxation_extend_the_mass_ratio_a_stack_can_take) {
+  // Measured: at one step with no relaxation a 100:1 stack throws its top crate 2.3 m into the air.
+  CHECK(std::fabs(topSag(100.0, 4)) < 0.02);
+  CHECK(std::fabs(topSag(100.0, 1, 8)) < 0.02);
+}
