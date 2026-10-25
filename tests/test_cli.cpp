@@ -255,3 +255,40 @@ TEST(cli_draws_motion_streaks_and_reports_sweep_statistics) {
   CHECK(svg.str().find("#fbbf24") != std::string::npos);
   CHECK(svg.str().find("#f97316") != std::string::npos);
 }
+
+TEST(cli_substeps_and_no_sweep_override_the_scene) {
+  CliOptions o;
+  std::string err;
+  CHECK(parse({"scene.txt", "--substeps", "4", "--no-sweep"}, o, err));
+  CHECK_EQ(o.substeps, 4);
+  CHECK(o.noSweep);
+  CliOptions bad;
+  CHECK(!parse({"scene.txt", "--substeps", "0"}, bad, err));
+  CHECK(err.find("--substeps expects") != std::string::npos);
+  CHECK(!parse({"scene.txt", "--substeps", "65"}, bad, err));
+  CHECK(!parse({"scene.txt", "--substeps"}, bad, err));
+
+  // End to end: shooting through the wall with sweeping off passes through it.
+  std::string scene = scenesDir() + "/bullet.txt";
+  auto fastShotX = [&](bool noSweep) {
+    CliOptions run;
+    std::vector<const char*> args{scene.c_str(), "--steps", "30", "--csv", nullptr};
+    std::string csv = tempDir("override") + "/trace.csv";
+    args[4] = csv.c_str();
+    if (noSweep) args.push_back("--no-sweep");
+    std::string e;
+    std::vector<const char*> argv{"orbit"};
+    argv.insert(argv.end(), args.begin(), args.end());
+    CHECK(parseArgs(static_cast<int>(argv.size()), argv.data(), run, e));
+    std::ostringstream out, errs;
+    CHECK_EQ(runCli(run, out, errs), 0);
+    std::ifstream f(csv);
+    std::string line, last;
+    while (std::getline(f, line)) {
+      if (line.find("fast") != std::string::npos) last = line;
+    }
+    return last;
+  };
+  CHECK(!fastShotX(false).empty());
+  CHECK(fastShotX(false) != fastShotX(true));
+}

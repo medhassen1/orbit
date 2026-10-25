@@ -110,7 +110,7 @@ TEST(the_bullets_scene_stops_both_shots) {
 }
 
 TEST(stress_scenes_are_deterministic) {
-  for (const char* name : {"tower.txt", "wall.txt", "wall_shot.txt", "ballbox.txt", "bullet.txt", "cradle_tight.txt"}) {
+  for (const char* name : {"tower.txt", "wall.txt", "wall_shot.txt", "ballbox.txt", "bullet.txt", "cradle_tight.txt", "whip.txt"}) {
     auto run = [name] {
       Scene s = load(name);
       for (int i = 0; i < 200; ++i) s.world.step();
@@ -118,4 +118,34 @@ TEST(stress_scenes_are_deterministic) {
     };
     CHECK(run() == run());
   }
+}
+
+TEST(the_whip_scene_keeps_its_joints_together_with_substeps) {
+  auto worst = [](int substeps) {
+    Scene s = load("whip.txt");
+    s.world.settings.substeps = substeps;
+    double err = 0.0;
+    for (int i = 0; i < 300; ++i) {
+      s.world.step();
+      for (const Joint& j : s.world.joints()) err = std::max(err, j.positionError(s.world.bodies()));
+    }
+    return err;
+  };
+  CHECK(load("whip.txt").world.settings.substeps == 4);
+  const double single = worst(1);
+  const double fourth = worst(4);
+  CHECK(fourth < 0.005);      // under 5 mm with the scene's own setting
+  CHECK(single > 3.0 * fourth);  // and substeps are what make the difference
+}
+
+TEST(the_whip_scene_stays_finite_and_conserves_energy_roughly) {
+  Scene s = load("whip.txt");
+  const double e0 = s.world.totalEnergy();
+  double highest = e0;
+  for (int i = 0; i < 300; ++i) {
+    s.world.step();
+    CHECK(finite(s.world));
+    highest = std::max(highest, s.world.totalEnergy());
+  }
+  CHECK(highest < e0 + 1.0);  // nothing is injecting energy
 }
