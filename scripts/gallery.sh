@@ -7,7 +7,7 @@ ORBIT="${1:-build/orbit}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# scene:step:width -- the frame at that step is the picture
+# scene:step:width[:extra flags] -- the frame at that step is the picture
 SHOTS=(
   "pendulums:100:720"
   "rope:260:720"
@@ -16,11 +16,17 @@ SHOTS=(
   "gate:110:560"
   "pile:400:640"
   "slider:200:720"
+  "tower:300:420"
+  "wall:300:640"
+  "wall_shot:34:760"
+  "ballbox:300:640"
+  "cradle_tight:40:760"
+  "bullet:2:760:--motion"
 )
 for shot in "${SHOTS[@]}"; do
-  IFS=: read -r scene step width <<<"$shot"
+  IFS=: read -r scene step width flags <<<"$shot"
   rm -rf "$TMP/$scene"
-  "$ORBIT" "scenes/$scene.txt" --steps "$step" --every "$step" --width "$width" --out "$TMP/$scene" >/dev/null
+  "$ORBIT" "scenes/$scene.txt" --steps "$step" --every "$step" --width "$width" ${flags:-} --out "$TMP/$scene" >/dev/null
   last="$(ls "$TMP/$scene" | sort | tail -1)"
   cp "$TMP/$scene/$last" "docs/gallery/$scene.svg"
   echo "docs/gallery/$scene.svg ($(wc -c <"docs/gallery/$scene.svg") bytes)"
