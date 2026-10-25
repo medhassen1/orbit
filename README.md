@@ -19,6 +19,14 @@ terminal art, all without a window system or any third-party library.
 | --- | --- | --- | --- |
 | ![pendulums](docs/gallery/pendulums.svg) | ![gate](docs/gallery/gate.svg) | ![pile](docs/gallery/pile.svg) | ![slider](docs/gallery/slider.svg) |
 
+| Tower of twelve | Brick wall | Cannonball |
+| --- | --- | --- |
+| ![tower](docs/gallery/tower.svg) | ![wall](docs/gallery/wall.svg) | ![wall_shot](docs/gallery/wall_shot.svg) |
+
+| Newton's cradle (tight) | Bullets (paths drawn with `--motion`) | Two hundred balls |
+| --- | --- | --- |
+| ![cradle](docs/gallery/cradle_tight.svg) | ![bullet](docs/gallery/bullet.svg) | ![ballbox](docs/gallery/ballbox.svg) |
+
 ## Quick start
 
 ```bash
@@ -28,6 +36,9 @@ make test                                   # build with -Werror and run the uni
 ./build/orbit scenes/billiards.txt --steps 300 --out frames --csv trace.csv
 ./build/orbit scenes/gate.txt --steps 360 --events --stats    # sensor events and sleeper counts
 ./build/orbit scenes/car.txt --steps 600 --html car.html      # a motorised car climbing a ramp
+./build/orbit scenes/bullet.txt --steps 6 --motion --stats    # fast shots stopped by thin walls
+./build/orbit scenes/cradle_tight.txt --steps 120 --stats     # a blow travelling down a row of balls
+make measure                                # stacks, bounces, tunnelling, chains: the numbers in docs/SOLVER.md
 ```
 
 ```
@@ -52,6 +63,15 @@ $ ./build/orbit scenes/pyramid.txt --steps 120 --ascii --cols 60 --rows 14
 * A sequential-impulse solver with accumulated impulses, Coulomb friction,
   restitution, warm starting, speculative contacts and a Baumgarte overlap
   bias.
+* Continuous collision detection: bodies that would move further than their
+  core radius per step, and any body marked `bullet`, are swept by conservative
+  advancement, so nothing tunnels through a 5 cm wall at 1000 m/s.
+* A block solver for two-point contacts (stacks of forty boxes stand), restitution
+  measured at the moment of contact (a perfectly elastic ball returns to its drop
+  height), optional sequential impacts for a real Newton's cradle, feature-id
+  warm starting, substeps, relaxation and soft contacts, with
+  solver statistics in `--stats`. Details and measurements:
+  [docs/SOLVER.md](docs/SOLVER.md).
 * A deterministic step: the same scene gives the same state bit for bit, and
   `--checksum` prints a hash of it.
 * A text scene format ([docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md)) with
@@ -85,13 +105,16 @@ double y = world.body(id).position.y;
 orbit <scene.txt> [--steps N] [--dt S] [--out DIR] [--every N] [--width PX]
       [--html FILE] [--fps N] [--csv FILE] [--contacts] [--aabbs]
       [--ascii] [--cols N] [--rows N] [--checksum] [--stats]
-      [--events] [--no-joints]
+      [--events] [--no-joints] [--motion]
 ```
 
 `--stats` also reports how many bodies are asleep, the joint count and the
 worst joint error; `--events` lists sensor begin/end events by step. SVG frames
-draw joints (`--no-joints` hides them), grey out sleeping bodies and outline
-sensors with a dashed line; CSV traces gain an `awake` column.
+draw joints (`--no-joints` hides them), grey out sleeping bodies, outline
+sensors with a dashed line and give bullets an orange outline; `--motion` draws
+the path each body covers in the next step. `--stats` also prints solver passes
+per step, the worst residual, and how many body-steps were swept and stopped
+short. CSV traces gain an `awake` column.
 
 ## Joints, sleeping and sensors from code
 
@@ -122,18 +145,22 @@ w.sleepingCount();  w.wake(b);  w.stats().islands;
 ```
 src/        engine, scene parser, renderers and the CLI
 scenes/     example scenes (stack, pyramid, billiards, ramp, bounce, dominoes, cradle, tumble, seesaw,
-            pendulums, rope, car, ragdoll, gate, pile, slider)
+            pendulums, rope, car, ragdoll, gate, pile, slider, tower, wall, wall_shot, ballbox,
+            cradle_tight, bullet)
+tools/      orbit_measure: the stack, bounce, tunnelling, impact, chain, wall and timing experiments
 scripts/    gallery and bridge-scene generators
 tests/      unit and scene-level tests with a tiny built-in harness
-docs/       architecture, scene format, roadmap, gallery
+docs/       architecture, solver notes, scene format, roadmap, gallery
 ```
 
 ## Known limits
 
-Stacks taller than about five boxes topple, fast bodies can overlap before
-their first contact is detected, and very long heavy joint chains stretch a
-little while they whip. See
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the [roadmap](docs/ROADMAP.md).
+Staggered stacks such as a brick wall creep at one step per frame (four
+substeps hold them still), soft contacts do not hold tall stacks, rounded
+polygon corners are not implemented, and very long heavy joint chains stretch a
+little while they whip (3 cm for sixty links, 3 mm with four substeps). See
+[docs/SOLVER.md](docs/SOLVER.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+and the [roadmap](docs/ROADMAP.md).
 
 ## License
 
