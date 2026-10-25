@@ -481,10 +481,19 @@ void World::findTimesOfImpact(std::vector<double>& fraction) {
       const Sweep sb = sweepOf(b, dt);
       if (!path.overlaps(sweptBounds(b, sb))) continue;
       const TimeOfImpact toi = timeOfImpact(a.shape, sa, b.shape, sb);
-      if (toi.hit) earliest = std::min(earliest, toi.t);
+      if (!toi.hit) continue;
+      earliest = std::min(earliest, toi.t);
+      // The sweep assumed both bodies keep moving until the moment of impact. If only
+      // the bullet stopped there, the other body would carry on through it, so a dynamic
+      // partner stops at that moment too.
+      if (b.isDynamic()) {
+        double& partner = fraction[static_cast<std::size_t>(b.id)];
+        partner = std::min(partner, toi.t);
+      }
     }
     if (earliest < 1.0) {
-      fraction[static_cast<std::size_t>(a.id)] = earliest;
+      double& mine = fraction[static_cast<std::size_t>(a.id)];
+      mine = std::min(mine, earliest);
       ++stats_.ccdHits;
     }
   }
