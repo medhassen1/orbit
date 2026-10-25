@@ -12,7 +12,9 @@ in this list.
 | `body` | state, mass, impulses, energy, sleep state |
 | `broadphase` | sweep-and-prune pair finding (plus a brute-force reference) |
 | `collision` | narrowphase: circle/circle, polygon/circle, SAT polygon/polygon |
+| `toi` | separation tests and conservative-advancement time of impact for swept bodies |
 | `joint` | distance, revolute, prismatic and weld constraints with limits and motors |
+| `contact_constraint` | the per-step contact rows the solver iterates over |
 | `world` | stepping, the contact and joint solver, sleeping islands, sensor events |
 | `scene` | text format parser |
 | `render`, `trace` | SVG, ASCII and CSV output |
@@ -20,7 +22,7 @@ in this list.
 
 ## One step
 
-`World::step()` runs, in order:
+`World::step()` runs `substeps` times (default once); each pass runs, in order:
 
 1. **integrate forces** - gravity and applied forces change velocities
    (semi-implicit Euler: velocities first, positions use the new velocities).
@@ -34,14 +36,24 @@ in this list.
    A to body B and up to two contact points. Pairs joined by a joint are
    skipped. Sensor pairs only produce overlap events. A contact between an
    awake body and a sleeper wakes the sleeper's island.
-4. **velocity solve** - sequential impulses for `iterations` passes. Each pass
-   solves every joint first, then every contact: friction first (clamped by
-   `mu * normal impulse`), then the non-penetration constraint (accumulated
-   impulse clamped at zero).
-5. **integrate positions**.
-6. **sleeping** - touching and jointed awake bodies are grouped into islands;
-   an island whose slowest-resting body has been resting long enough falls
-   asleep.
+4. **velocity solve** - the manifolds become contact rows (`Constraint`); rows
+   are warm started, optionally resolved as sequential impacts, then solved for
+   `iterations` passes. Each pass solves every joint first, then every contact:
+   friction first (clamped by `mu * normal impulse`), then the normal rows,
+   which for a two-point manifold are solved together as a block. See
+   [SOLVER.md](SOLVER.md).
+5. **times of impact** - bodies that would move further than their core radius
+   (and all bullets) are swept against obstacles; a hit shortens the distance
+   the body moves this step.
+6. **integrate positions**, scaled by each body's fraction of the step.
+7. **relax** (optional) - extra contact passes with the push-out velocity
+   removed.
+8. **store the contact cache** - accumulated impulses for next step's warm
+   start, except for anything touched by an impact.
+9. **joint position correction**.
+10. **sleeping** - touching and jointed awake bodies are grouped into islands;
+    an island whose slowest-resting body has been resting long enough falls
+    asleep.
 
 ## Contacts
 
@@ -56,14 +68,25 @@ in this list.
   stack of exactly touching boxes free-falls for several frames and then
   collides violently.
 * **Warm starting.** Accumulated impulses are cached per body pair and matched
-  to next step's contacts by position (within `warmStartDistance`). Starting
-  from last step's answer is what lets a 20-pass solver hold a stack up.
+  to next step's contacts by feature id (the reference face plus the incident
+  vertex or clip plane that produced the point), then by position (within
+  `warmStartDistance`) for anything left. Starting from last step's answer is
+  what lets a 20-pass solver hold a stack up. Contacts touching a body that took
+  part in an impact are not cached: an impact impulse is a one-off kick, and
+  replaying it adds energy.
+* **Block solver.** The two normal rows of a face contact are solved together as
+  a 2x2 LCP with the four active-set cases; ill-conditioned pairs fall back to
+  one row at a time. This is what lets stacks of forty boxes stand.
 * **Solve order.** Constraints are sorted so the highest contact (against
   gravity) is solved first. Weight travels down a stack, so a top-down sweep
   converges in far fewer passes than a bottom-up one.
 * **Overlap correction** uses a Baumgarte velocity bias with a slop, capped by
   `maxPushVelocity`, rather than moving bodies directly.
-* **Restitution** applies only to impacts faster than `restitutionThreshold`.
+* **Restitution** applies only to impacts faster than `restitutionThreshold`,
+  and is computed from the closing speed at the moment of contact (the gravity
+  added after the body reached the surface is removed first).
+* **Continuous collision detection** (`toi`) sweeps fast bodies by conservative
+  advancement against a lower bound on the gap between the shapes.
 
 ## Joints
 
@@ -142,18 +165,14 @@ change floating point results; do not compare checksums across builds.
 
 ## Known limits
 
-* Stacks of more than about five boxes topple: the solver treats the two
-  points of a manifold one at a time. A block solver is planned (day 3).
-* Fast bodies can overlap before the first contact is seen, so a restitution-1
-  ball slightly gains energy on each bounce. Continuous collision detection is
-  planned (day 3).
-* Restitution is computed per contact from the velocities before the solve.
-  When several balls touch at once (a tight Newton's cradle) the iterated
-  answer is not energy conserving and can gain energy. Spaced balls, where
-  each impact is a two-body collision, conserve energy exactly.
+* Soft contacts (`softcontacts`) use the one-point rows and do not hold tall
+  stacks; sequential impacts handle single-point contacts only.
+* A staggered stack (a brick wall) creeps at one step per frame; four substeps
+  hold it still. See [SOLVER.md](SOLVER.md) for the measurements.
+* A swept body loses the rest of its step after its time of impact.
 * Very long, heavy chains still stretch a little while they whip (see Joints):
-  eight position passes do not fully converge on a sixty-link chain. Raising
-  `joint_iterations` or `iterations` trades speed for accuracy.
+  eight position passes leave 3.3 cm of error on a sixty-link chain. Four
+  substeps cut that to 2.8 mm; raising `joint_iterations` helps far less.
 * Joint limits are measured in unwrapped body angles, so a revolute limit
   cannot span more than one turn.
 * Island building treats every contact between dynamic bodies as a connection,
