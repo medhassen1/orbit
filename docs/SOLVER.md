@@ -221,6 +221,26 @@ and 0.05 made it worse (0.83 and 1.07 m), and the push limit, warm starting and
 relaxation changed little. Substeps are the fix, so the wall scenes set
 `substeps 4`.
 
+## Mass ratios
+
+A heavy body resting on light ones is the classic weakness of iterative contact
+solvers. A crate 100 times denser than the two crates under it is thrown 2.3 m
+into the air at the default settings; relaxation or substeps fix 100:1, and 500:1
+is beyond every setting here.
+
+```
+heavy crate on two light ones, sag of the top crate after 10 s (metres, negative: thrown upwards)
+density ratio  defaults   8 relax passes  4 substeps
+1              0.000      0.000           0.000
+5              0.001      0.001           0.000
+20             0.005      0.004           0.000
+50             0.006      0.008           0.001
+100            -2.313     0.010           0.002
+500            -11.880    -3.999          -7.996
+```
+
+Keep mass ratios under about 50:1, or use four substeps, when a stack matters.
+
 ## Relaxation
 
 `relax n` (default 0) runs `n` extra contact passes after positions have moved.
@@ -296,6 +316,7 @@ bodies fall asleep sooner.
   them.
 * Sequential impacts apply to single-point contacts only.
 * Staggered stacks (brick walls) need substeps to be perfectly still.
+* Mass ratios above about 50:1 in a stack need substeps or relaxation; 500:1 fails with every setting.
 * Rounded polygon corners (a polygon "radius") are not implemented; the narrow
   phase would need vertex normals in the separating axis test.
 * A bullet is swept against everything, which costs a pass over the world per
