@@ -204,9 +204,11 @@ settings                   creep (m)    asleep
 4 substeps                 0.0004       75 / 75
 ```
 
-More iterations barely help; none of baumgarte, slop, push limit, warm starting
-or relaxation changed the result materially. Substeps are the fix, so the wall
-scenes set `substeps 4`.
+More iterations barely help. Of the other settings tried, only a larger `slop`
+(0.01) helped, cutting the creep to 0.24 m without stopping it; `baumgarte` 0.1
+and 0.05 made it worse (0.83 and 1.07 m), and the push limit, warm starting and
+relaxation changed little. Substeps are the fix, so the wall scenes set
+`substeps 4`.
 
 ## Relaxation
 
@@ -223,9 +225,10 @@ stays off by default.
 `softcontacts hertz [damping]` replaces the Baumgarte push with a damped spring
 of the given frequency for overlapping contacts (impacts stay rigid). It uses
 the one-point rows. A stack of five boxes stands at 20, 30 and 60 Hz and sags
-more the softer the spring; stacks of twelve do not stand with it, so use the
-block solver for tall stacks and soft contacts for small piles where a gentler
-response is wanted.
+more the softer the spring. Twelve boxes do not settle with it: at 10 Hz the
+stack collapses and at 30 and 60 Hz it keeps creeping (0.4 m and 0.06 m in 10 s).
+Use the block solver for tall stacks and soft contacts for small piles where a
+gentler response is wanted.
 
 ## Settings
 
