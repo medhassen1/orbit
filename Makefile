@@ -1,4 +1,4 @@
-.PHONY: all build test asan measure clean run
+.PHONY: all build test asan measure claims clean run
 
 all: build
 
@@ -13,6 +13,9 @@ asan:
 	cmake -S . -B build-asan -DORBIT_SANITIZE=ON -DORBIT_WERROR=ON -DCMAKE_BUILD_TYPE=Debug >/dev/null
 	cmake --build build-asan -j
 	./build-asan/orbit_tests
+
+claims: build
+	./build/orbit_measure check --scenes scenes
 
 measure: build
 	./build/orbit_measure all --scenes scenes

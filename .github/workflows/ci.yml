@@ -33,8 +33,7 @@ jobs:
           ./build/orbit scenes/tower.txt --steps 300 --stats
           ./build/orbit scenes/wall.txt --steps 300 --stats
           ./build/orbit scenes/cradle_tight.txt --steps 120 --stats
-          ./build/orbit_measure tunnel
-          ./build/orbit_measure newton
+          ./build/orbit_measure check --scenes scenes
 
   sanitizers:
     runs-on: ubuntu-latest
