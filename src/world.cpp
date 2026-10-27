@@ -31,6 +31,8 @@ int World::addJoint(JointDef def) {
 
 void World::step() {
   events_.clear();
+  contactEvents_.clear();
+  reportAccum_.clear();
   const int n = std::max(1, settings.substeps);
   if (n == 1) {
     stepOnce();
@@ -51,6 +53,8 @@ void World::step() {
     stats_.ccdBodies = ccdBodies;
     stats_.ccdHits = ccdHits;
   }
+  contactReports_.clear();
+  for (const auto& entry : reportAccum_) contactReports_.push_back(entry.second);
   ++stepCount_;
 }
 
@@ -107,6 +111,7 @@ void World::stepOnce() {
   if (settings.continuous) findTimesOfImpact(fraction);
   integratePositions(fraction);
   if (settings.relaxIterations > 0) relaxContacts();
+  if (settings.recordContactEvents) emitContactEvents();
   storeContactCache();
   correctJointPositions();
   updateSleeping();
@@ -164,6 +169,90 @@ void World::detectCollisions() {
   }
   stats_.manifolds = static_cast<int>(manifolds_.size());
   emitSensorEvents(overlaps);
+}
+
+std::vector<int> World::sensorOverlaps(int sensor) const {
+  std::vector<int> out;
+  for (const auto& pr : sensorOverlaps_) {
+    if (pr.first == sensor) out.push_back(pr.second);
+  }
+  return out;
+}
+
+namespace {
+
+bool takesPart(const Body& b) { return (b.isDynamic() && b.awake) || b.isMovingKinematic(); }
+
+}  // namespace
+
+// Compares this substep's solid contacts with the pairs that were touching before.
+// A pair touches once the solver pushes on it or a point overlaps (a speculative
+// contact stops a fast body exactly at the surface, so overlap alone would miss
+// the impact), and keeps touching until the solver lets go and the gap has opened
+// by a quarter of the speculative margin, so a pair resting at the edge of
+// contact does not flicker. A pair that vanishes because its bodies fell asleep
+// is still touching; only a pair that is simulated and apart has ended.
+void World::emitContactEvents() {
+  auto emit = [this](ContactEvent::Kind kind, std::pair<int, int> key, Vec2 point, Vec2 normal, double speed, double impulse) {
+    ContactEvent e;
+    e.kind = kind;
+    e.step = stepCount_;
+    e.a = key.first;
+    e.b = key.second;
+    e.point = point;
+    e.normal = normal;
+    e.impactSpeed = speed;
+    e.normalImpulse = impulse;
+    contactEvents_.push_back(e);
+    contactEventLog_.push_back(e);
+    if (onContactEvent) onContactEvent(e);
+  };
+  std::set<std::pair<int, int>> present;
+  for (const Constraint& c : constraints_) {
+    const std::pair<int, int> key(std::min(c.a->id, c.b->id), std::max(c.a->id, c.b->id));
+    present.insert(key);
+    double deepest = -std::numeric_limits<double>::max();
+    double normalImpulse = 0.0, tangentImpulse = 0.0, speed = 0.0;
+    Vec2 point{0, 0};
+    for (int i = 0; i < c.count; ++i) {
+      const ContactPoint& p = c.points[i];
+      deepest = std::max(deepest, -p.gap);
+      normalImpulse += p.normalImpulse;
+      tangentImpulse += std::fabs(p.tangentImpulse);
+      speed = std::max(speed, p.approachSpeed);
+      point += p.worldPoint;
+    }
+    point = point / static_cast<double>(std::max(1, c.count));
+
+    ContactReport& r = reportAccum_[key];
+    r.a = key.first;
+    r.b = key.second;
+    r.point = point;
+    r.normal = c.normal;
+    r.normalImpulse += normalImpulse;
+    r.tangentImpulse += tangentImpulse;
+    r.points = c.count;
+
+    const bool was = touching_.count(key) != 0;
+    const bool pushing = normalImpulse > 1e-9 || deepest > 0.0;
+    if (!was && pushing) {
+      touching_.insert(key);
+      emit(ContactEvent::Kind::Begin, key, point, c.normal, speed, normalImpulse);
+    } else if (was && !pushing && deepest <= -0.25 * kContactMargin) {
+      touching_.erase(key);
+      emit(ContactEvent::Kind::End, key, point, c.normal, 0.0, 0.0);
+    } else if (was && settings.reportContactStay) {
+      emit(ContactEvent::Kind::Stay, key, point, c.normal, 0.0, normalImpulse);
+    }
+  }
+  for (auto it = touching_.begin(); it != touching_.end();) {
+    if (present.count(*it) == 0 && (takesPart(body(it->first)) || takesPart(body(it->second)))) {
+      emit(ContactEvent::Kind::End, *it, Vec2(0, 0), Vec2(0, 0), 0.0, 0.0);
+      it = touching_.erase(it);
+    } else {
+      ++it;
+    }
+  }
 }
 
 void World::emitSensorEvents(const std::set<std::pair<int, int>>& current) {
@@ -414,6 +503,7 @@ void World::solveVelocities() {
       }
       const double vnImpact = vnBefore + gravityDv * impactFraction;
       p.gravityShift = vnImpact - vn;
+      p.approachSpeed = std::max(0.0, -vnImpact);
       p.gap = -m.contacts[i].penetration;
       const double bounce = vnImpact < -settings.restitutionThreshold ? -e * vnImpact : 0.0;
       // Baumgarte: turn leftover overlap into a bounded separating velocity.
