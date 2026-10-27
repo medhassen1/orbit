@@ -164,38 +164,6 @@ int clipSegment(Vec2 n, double c, Vec2 face[2], std::uint32_t ids[2], std::uint3
   return sp;
 }
 
-// Closest points of segments p1-q1 and p2-q2, as fractions along each (Ericson, Real-Time Collision Detection).
-void closestSegmentFractions(Vec2 p1, Vec2 q1, Vec2 p2, Vec2 q2, double& s, double& t) {
-  const Vec2 d1 = q1 - p1;
-  const Vec2 d2 = q2 - p2;
-  const Vec2 r = p1 - p2;
-  const double a = dot(d1, d1);
-  const double e = dot(d2, d2);
-  const double f = dot(d2, r);
-  s = t = 0.0;
-  if (a <= kEpsilon && e <= kEpsilon) return;
-  if (a <= kEpsilon) {
-    t = clampValue(f / e, 0.0, 1.0);
-    return;
-  }
-  const double c = dot(d1, r);
-  if (e <= kEpsilon) {
-    s = clampValue(-c / a, 0.0, 1.0);
-    return;
-  }
-  const double b = dot(d1, d2);
-  const double denom = a * e - b * b;
-  s = denom > kEpsilon ? clampValue((b * f - c * e) / denom, 0.0, 1.0) : 0.0;
-  t = (b * s + f) / e;
-  if (t < 0.0) {
-    t = 0.0;
-    s = clampValue(-c / a, 0.0, 1.0);
-  } else if (t > 1.0) {
-    t = 1.0;
-    s = clampValue((b - c) / a, 0.0, 1.0);
-  }
-}
-
 // Prefer polygon A as the reference unless B is clearly better; this keeps
 // the choice stable frame to frame and avoids contact flicker.
 bool biasGreater(double a, double b) { return a >= b * 0.95 + a * 0.01; }
@@ -248,34 +216,36 @@ bool collidePolygons(const Body& a, const Body& b, Manifold& m) {
   const double posSide = dot(sideNormal, v2);
   const std::uint32_t faceId = (flip ? 0x40000000u : 0u) | (static_cast<std::uint32_t>(referenceIndex) << 12);
 
-  // Separated cores with rounded corners: when the closest points are two corners the
-  // contact normal runs between the corner centres, not along either face.
-  if (skin > 0.0 && std::max(penA, penB) > 0.0) {
-    double s = 0.0, t = 0.0;
-    closestSegmentFractions(v1, v2, incidentFace[0], incidentFace[1], s, t);
-    const bool refEnd = s <= 1e-9 || s >= 1.0 - 1e-9;
-    const bool incEnd = t <= 1e-9 || t >= 1.0 - 1e-9;
-    if (refEnd && incEnd) {
-      const Vec2 pr = s < 0.5 ? v1 : v2;
-      const Vec2 pi = t < 0.5 ? incidentFace[0] : incidentFace[1];
-      const Vec2 d = pi - pr;
-      const double dist = length(d);
-      if (dist > skin + kContactMargin) return false;
-      const Vec2 n = dist > kEpsilon ? d / dist : refFaceNormal;
-      const std::uint32_t refVertex = static_cast<std::uint32_t>(s < 0.5 ? i1 : i2);
-      const std::uint32_t incVertex = pointIds[t < 0.5 ? 0 : 1];
-      m.a = a.id;
-      m.b = b.id;
-      m.normal = flip ? -n : n;
-      m.count = 1;
-      const Vec2 point = (pr + pi + n * (refRadius - incRadius)) * 0.5;
-      m.contacts[0] = {point, skin - dist, 0x10000000u | (flip ? 0x40000000u : 0u) | (refVertex << 12) | incVertex};
-      return true;
-    }
+  // The incident edge is clipped to the span of the reference edge. When it lies entirely
+  // beyond one end, the closest features are two corners; with sharp polygons the other
+  // faces' axes already reject such a pair, but rounded corners still touch there, along
+  // the line between the two corner centres.
+  const Vec2 incidentBefore[2] = {incidentFace[0], incidentFace[1]};
+  const std::uint32_t idsBefore[2] = {pointIds[0], pointIds[1]};
+  const bool clipped = clipSegment(-sideNormal, negSide, incidentFace, pointIds, 0x100) == 2 &&
+                       clipSegment(sideNormal, posSide, incidentFace, pointIds, 0x200) == 2;
+  if (!clipped) {
+    if (skin <= 0.0 || std::max(penA, penB) <= 0.0) return false;
+    const double lo = dot(sideNormal, v1);
+    const double u0 = dot(sideNormal, incidentBefore[0]);
+    const double u1 = dot(sideNormal, incidentBefore[1]);
+    const bool beyondStart = std::max(u0, u1) < lo + 1e-9;
+    const Vec2 pr = beyondStart ? v1 : v2;
+    const int k = distanceSq(pr, incidentBefore[0]) <= distanceSq(pr, incidentBefore[1]) ? 0 : 1;
+    const Vec2 pi = incidentBefore[k];
+    const Vec2 d = pi - pr;
+    const double dist = length(d);
+    if (dist > skin + kContactMargin) return false;
+    const Vec2 n = dist > kEpsilon ? d / dist : refFaceNormal;
+    const std::uint32_t refVertex = static_cast<std::uint32_t>(beyondStart ? i1 : i2);
+    m.a = a.id;
+    m.b = b.id;
+    m.normal = flip ? -n : n;
+    m.count = 1;
+    const Vec2 point = (pr + pi + n * (refRadius - incRadius)) * 0.5;
+    m.contacts[0] = {point, skin - dist, 0x10000000u | (flip ? 0x40000000u : 0u) | (refVertex << 12) | idsBefore[k]};
+    return true;
   }
-
-  if (clipSegment(-sideNormal, negSide, incidentFace, pointIds, 0x100) < 2) return false;
-  if (clipSegment(sideNormal, posSide, incidentFace, pointIds, 0x200) < 2) return false;
 
   m.a = a.id;
   m.b = b.id;
