@@ -596,7 +596,7 @@ Sweep sweepOf(const Body& b, double dt) {
 AABB sweptBounds(const Body& b, const Sweep& s) {
   const AABB now = b.aabb();
   const Vec2 d = s.velocity * s.dt;
-  const double spin = std::fabs(s.angularVelocity) * s.dt * b.shape.boundingRadius();
+  const double spin = std::fabs(s.angularVelocity) * s.dt * b.boundingRadius();
   AABB box(minVec(now.lo, now.lo + d), maxVec(now.hi, now.hi + d));
   return box.expanded(spin);
 }
@@ -611,8 +611,8 @@ void World::findTimesOfImpact(std::vector<double>& fraction) {
   for (Body& a : bodies_) {
     if (!a.isDynamic() || !a.awake || a.sensor) continue;
     const Sweep sa = sweepOf(a, dt);
-    const double travel = length(sa.velocity) * dt + std::fabs(sa.angularVelocity) * dt * a.shape.boundingRadius();
-    if (!a.bullet && travel <= settings.ccdThreshold * a.shape.coreRadius()) continue;
+    const double travel = length(sa.velocity) * dt + std::fabs(sa.angularVelocity) * dt * a.boundingRadius();
+    if (!a.bullet && travel <= settings.ccdThreshold * a.coreRadius()) continue;
     ++stats_.ccdBodies;
     const AABB path = sweptBounds(a, sa);
     double earliest = 1.0;
