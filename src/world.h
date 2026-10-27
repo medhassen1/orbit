@@ -47,6 +47,8 @@ struct WorldSettings {
   double sleepLinearTolerance = 0.05;   // m/s below which a body counts as resting
   double sleepAngularTolerance = 0.05;  // rad/s
   double timeToSleep = 0.5;             // seconds an island must rest before it sleeps
+  bool recordContactEvents = false;     // log when solid bodies start and stop touching, and report contact impulses
+  bool reportContactStay = false;       // with the above: also report every step a pair stays in contact
 };
 
 // A sensor started or stopped overlapping another body.
@@ -56,6 +58,31 @@ struct SensorEvent {
   long step = 0;
   int sensor = -1;
   int other = -1;
+};
+
+// Two solid bodies started touching, kept touching, or separated. Recorded only
+// when WorldSettings::recordContactEvents is set.
+struct ContactEvent {
+  enum class Kind { Begin, Stay, End };
+  Kind kind = Kind::Begin;
+  long step = 0;
+  int a = -1;  // lower body index
+  int b = -1;
+  Vec2 point;                   // average contact point (Begin and Stay)
+  Vec2 normal;                  // from a to b (Begin and Stay)
+  double impactSpeed = 0.0;     // Begin: how fast the bodies were closing along the normal
+  double normalImpulse = 0.0;   // total normal impulse this step, in N s (Begin and Stay)
+};
+
+// What the solver did for one touching pair during the last step.
+struct ContactReport {
+  int a = -1;
+  int b = -1;
+  Vec2 point;
+  Vec2 normal;               // from a to b
+  double normalImpulse = 0.0;   // sum over the step and over the contact points
+  double tangentImpulse = 0.0;  // friction impulse magnitude, same totals
+  int points = 0;
 };
 
 // Impulses solved for one contact point last step, kept for warm starting.
@@ -129,6 +156,18 @@ class World {
   // Called for each event as it happens, in addition to recording it.
   std::function<void(const SensorEvent&)> onSensorEvent;
 
+  // The bodies a sensor overlaps right now, in id order.
+  std::vector<int> sensorOverlaps(int sensor) const;
+  bool isOverlapping(int sensor, int other) const { return sensorOverlaps_.count(std::make_pair(sensor, other)) != 0; }
+
+  // Solid contact events (see WorldSettings::recordContactEvents): those of the last
+  // step, every one so far, and a callback. Pairs are always reported with a < b.
+  const std::vector<ContactEvent>& contactEvents() const { return contactEvents_; }
+  const std::vector<ContactEvent>& contactEventLog() const { return contactEventLog_; }
+  std::function<void(const ContactEvent&)> onContactEvent;
+  // Solver impulses for every pair that was in contact during the last step.
+  const std::vector<ContactReport>& contactReports() const { return contactReports_; }
+
   // ---- queries (see query.h) ----
   // Casts a ray from `from` to `to`; the hits' fractions run from 0 to 1 along it.
   std::vector<RayHit> rayCast(Vec2 from, Vec2 to, RayMode mode = RayMode::Closest, const QueryFilter& filter = {}) const;
@@ -163,6 +202,11 @@ class World {
   std::set<std::pair<int, int>> sensorOverlaps_;  // (sensor, other) pairs overlapping now
   std::vector<SensorEvent> events_;
   std::vector<SensorEvent> eventLog_;
+  std::vector<ContactEvent> contactEvents_;
+  std::vector<ContactEvent> contactEventLog_;
+  std::vector<ContactReport> contactReports_;
+  std::set<std::pair<int, int>> touching_;  // solid pairs currently in contact, for begin/end detection
+  std::map<std::pair<int, int>, ContactReport> reportAccum_;  // this step's impulses, summed over substeps
   int nextSleepGroup_ = 0;
   StepStats stats_;
   long stepCount_ = 0;
@@ -181,6 +225,7 @@ class World {
   void correctJointPositions();
   void updateSleeping();
   void emitSensorEvents(const std::set<std::pair<int, int>>& current);
+  void emitContactEvents();
 };
 
 }  // namespace orbit
