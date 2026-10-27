@@ -58,6 +58,64 @@ void World::step() {
   ++stepCount_;
 }
 
+namespace {
+
+double ringArea(const std::vector<Body>& bodies, const std::vector<int>& ring) {
+  double twice = 0.0;
+  for (std::size_t i = 0; i < ring.size(); ++i) {
+    const Vec2 p = bodies[static_cast<std::size_t>(ring[i])].position;
+    const Vec2 q = bodies[static_cast<std::size_t>(ring[(i + 1) % ring.size()])].position;
+    twice += cross(p, q);
+  }
+  return 0.5 * twice;
+}
+
+}  // namespace
+
+int World::addPressureBody(std::vector<int> ring, double pressure) {
+  if (ring.size() < 3) throw std::invalid_argument("a pressure body needs at least three particles");
+  for (int id : ring) {
+    if (id < 0 || id >= static_cast<int>(bodies_.size())) throw std::invalid_argument("pressure body refers to an unknown body");
+  }
+  if (!(pressure >= 0.0)) throw std::invalid_argument("pressure must not be negative");
+  double area = ringArea(bodies_, ring);
+  if (area < 0.0) {
+    std::reverse(ring.begin(), ring.end());
+    area = -area;
+  }
+  if (!(area > 0.0)) throw std::invalid_argument("a pressure body's particles enclose no area");
+  PressureBody pb;
+  pb.ring = std::move(ring);
+  pb.pressure = pressure;
+  pb.restArea = area;
+  pressureBodies_.push_back(std::move(pb));
+  return static_cast<int>(pressureBodies_.size()) - 1;
+}
+
+double World::pressureArea(int id) const { return ringArea(bodies_, pressureBodies_[static_cast<std::size_t>(id)].ring); }
+
+void World::applyPressure() {
+  for (const PressureBody& pb : pressureBodies_) {
+    // A ring that is entirely asleep stays asleep.
+    bool anyAwake = false;
+    for (int id : pb.ring) anyAwake = anyAwake || body(id).awake;
+    if (!anyAwake) continue;
+    // Ideal gas: pressure scales with rest area over current area (clamped so a collapsed ring cannot blow up).
+    const double area = std::max(ringArea(bodies_, pb.ring), 0.1 * pb.restArea);
+    const double p = pb.pressure * pb.restArea / area;
+    const std::size_t n = pb.ring.size();
+    for (std::size_t i = 0; i < n; ++i) {
+      Body& a = body(pb.ring[i]);
+      Body& b = body(pb.ring[(i + 1) % n]);
+      const Vec2 edge = b.position - a.position;
+      // The edge's outward normal scaled by its length is (edge.y, -edge.x) for a counter-clockwise ring.
+      const Vec2 push = Vec2(edge.y, -edge.x) * (0.5 * p);
+      a.force += push;
+      b.force += push;
+    }
+  }
+}
+
 void World::applyForce(int id, Vec2 force) {
   Body& b = body(id);
   if (!b.isDynamic()) return;
@@ -104,6 +162,7 @@ void World::setVelocity(int id, Vec2 velocity, double angularVelocity) {
 }
 
 void World::stepOnce() {
+  applyPressure();
   integrateForces();
   detectCollisions();
   solveVelocities();
