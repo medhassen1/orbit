@@ -154,6 +154,8 @@ void World::detectCollisions() {
     Body& b = body(p.second);
     Manifold m;
     if (!collide(a, b, m)) continue;
+    m.friction = std::sqrt(a.friction * b.friction);
+    m.restitution = std::max(a.restitution, b.restitution);
     if (a.sensor || b.sensor) {
       // Sensors only report true overlap, not the speculative margin.
       bool inside = false;
@@ -476,8 +478,8 @@ void World::solveVelocities() {
     c.b = &body(m.b);
     c.normal = m.normal;
     c.tangent = Vec2(m.normal.y, -m.normal.x);
-    c.friction = std::sqrt(c.a->friction * c.b->friction);
-    const double e = std::max(c.a->restitution, c.b->restitution);  // the bouncier surface wins
+    c.friction = m.friction;
+    const double e = m.restitution;  // the bouncier surface wins
     c.restitution = e;
     c.count = m.count;
     for (int i = 0; i < m.count; ++i) {

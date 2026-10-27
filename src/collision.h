@@ -27,6 +27,13 @@ struct Manifold {
   Vec2 normal{0, 0};
   Contact contacts[2];
   int count = 0;
+  // Which part of each body the contact is on; 0 for ordinary bodies (see Body::fixtures).
+  int fixtureA = 0;
+  int fixtureB = 0;
+  // Surface properties of the two shapes that touch, combined: friction is the geometric
+  // mean, restitution the larger. Filled in by collideBodies (and left 0 by collide).
+  double friction = 0.0;
+  double restitution = 0.0;
 };
 
 // Narrowphase dispatch. Returns true and fills the manifold when the bodies overlap.
