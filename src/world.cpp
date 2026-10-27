@@ -195,6 +195,10 @@ void World::integrateForces() {
     // Semi-implicit Euler: velocities first, using the new velocity for positions.
     b.velocity += (settings.gravity * b.gravityScale + b.force * b.invMass) * dt;
     b.angularVelocity += b.torque * b.invInertia * dt;
+    if (b.walks) {
+      const double most = b.walkAccel * dt;
+      b.velocity.x += clampValue(b.walkSpeed - b.velocity.x, -most, most);
+    }
     // Implicit damping v / (1 + c dt) stays stable for any coefficient.
     b.velocity = b.velocity / (1.0 + b.linearDamping * dt);
     b.angularVelocity = b.angularVelocity / (1.0 + b.angularDamping * dt);
