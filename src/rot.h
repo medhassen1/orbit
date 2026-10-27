@@ -21,6 +21,14 @@ struct Rot {
 
   // Rotate a parent-frame vector into the local frame (the inverse rotation).
   Vec2 applyInv(Vec2 v) const { return {c * v.x + s * v.y, -s * v.x + c * v.y}; }
+
+  // The rotation that applies `inner` first and then this one.
+  Rot compose(const Rot& inner) const {
+    Rot r;
+    r.c = c * inner.c - s * inner.s;
+    r.s = s * inner.c + c * inner.s;
+    return r;
+  }
 };
 
 }  // namespace orbit
