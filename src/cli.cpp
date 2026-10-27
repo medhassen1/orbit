@@ -233,6 +233,7 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   ro.showAabbs = o.aabbs;
   ro.showJoints = !o.hideJoints;
   ro.showMotion = o.motion;
+  for (const RayArg& r : o.rays) ro.rays.emplace_back(r.from, r.to);
   std::vector<std::string> htmlFrames;
   const bool wantFrames = !o.outDir.empty() || !o.htmlPath.empty();
   const double e0 = world.totalEnergy();
