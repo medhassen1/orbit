@@ -54,6 +54,51 @@ void World::step() {
   ++stepCount_;
 }
 
+void World::applyForce(int id, Vec2 force) {
+  Body& b = body(id);
+  if (!b.isDynamic()) return;
+  wake(id);
+  b.applyForce(force);
+}
+
+void World::applyForceAt(int id, Vec2 force, Vec2 worldPoint) {
+  Body& b = body(id);
+  if (!b.isDynamic()) return;
+  wake(id);
+  b.applyForceAt(force, worldPoint);
+}
+
+void World::applyTorque(int id, double torque) {
+  Body& b = body(id);
+  if (!b.isDynamic()) return;
+  wake(id);
+  b.applyTorque(torque);
+}
+
+void World::applyImpulse(int id, Vec2 impulse) { applyImpulseAt(id, impulse, body(id).position); }
+
+void World::applyImpulseAt(int id, Vec2 impulse, Vec2 worldPoint) {
+  Body& b = body(id);
+  if (!b.isDynamic()) return;
+  wake(id);
+  b.applyImpulseAt(impulse, worldPoint);
+}
+
+void World::applyAngularImpulse(int id, double impulse) {
+  Body& b = body(id);
+  if (!b.isDynamic()) return;
+  wake(id);
+  b.angularVelocity += b.invInertia * impulse;
+}
+
+void World::setVelocity(int id, Vec2 velocity, double angularVelocity) {
+  Body& b = body(id);
+  if (b.isStatic) return;
+  if (b.isDynamic()) wake(id);
+  b.velocity = velocity;
+  b.angularVelocity = b.fixedRotation ? 0.0 : angularVelocity;
+}
+
 void World::stepOnce() {
   integrateForces();
   detectCollisions();
@@ -66,11 +111,17 @@ void World::stepOnce() {
   correctJointPositions();
   updateSleeping();
   constraints_.clear();  // the rows hold pointers into bodies_, so never leave them behind
+  simTime_ += settings.dt;
 }
 
 void World::integrateForces() {
   const double dt = settings.dt;
   for (Body& b : bodies_) {
+    if (b.kinematic && b.hasDrive) {
+      // Aim the velocity so that the body lands exactly on its scripted path at the end of the step.
+      b.velocity = (b.drive.positionAt(simTime_ + dt) - b.position) / dt;
+      b.angularVelocity = (b.drive.angleAt(simTime_ + dt) - b.angle) / dt;
+    }
     if (!b.isDynamic()) continue;
     if (!b.awake) {
       // A push on a sleeping body wakes it; otherwise it stays frozen.
@@ -78,7 +129,7 @@ void World::integrateForces() {
       wake(b.id);
     }
     // Semi-implicit Euler: velocities first, using the new velocity for positions.
-    b.velocity += (settings.gravity + b.force * b.invMass) * dt;
+    b.velocity += (settings.gravity * b.gravityScale + b.force * b.invMass) * dt;
     b.angularVelocity += b.torque * b.invInertia * dt;
     // Implicit damping v / (1 + c dt) stays stable for any coefficient.
     b.velocity = b.velocity / (1.0 + b.linearDamping * dt);
@@ -353,8 +404,9 @@ void World::solveVelocities() {
       // reaches the surface part way through the step only fell for part of it.
       // Judge the impact by the velocity at the moment of contact, or restitution
       // 1 returns more speed than the body arrived with.
-      const double gravityDv = settings.dt * dot(settings.gravity, c.normal) *
-                               ((c.b->isDynamic() ? 1.0 : 0.0) - (c.a->isDynamic() ? 1.0 : 0.0));
+      const Vec2 gravityA = c.a->isDynamic() ? settings.gravity * c.a->gravityScale : Vec2(0, 0);
+      const Vec2 gravityB = c.b->isDynamic() ? settings.gravity * c.b->gravityScale : Vec2(0, 0);
+      const double gravityDv = settings.dt * dot(gravityB - gravityA, c.normal);
       const double vnBefore = vn - gravityDv;
       double impactFraction = 0.0;  // how far into the step the impact happens
       if (m.contacts[i].penetration < 0.0 && vnBefore < -kEpsilon) {
@@ -443,8 +495,9 @@ Sweep sweepOf(const Body& b, double dt) {
   Sweep s;
   s.position = b.position;
   s.angle = b.angle;
-  s.velocity = b.isDynamic() && b.awake ? b.velocity : Vec2(0, 0);
-  s.angularVelocity = b.isDynamic() && b.awake ? b.angularVelocity : 0.0;
+  const bool moving = (b.isDynamic() && b.awake) || b.kinematic;
+  s.velocity = moving ? b.velocity : Vec2(0, 0);
+  s.angularVelocity = moving ? b.angularVelocity : 0.0;
   s.dt = dt;
   return s;
 }
@@ -568,7 +621,7 @@ void World::storeContactCache() {
 void World::integratePositions(const std::vector<double>& fraction) {
   const double dt = settings.dt;
   for (Body& b : bodies_) {
-    if (!b.isDynamic() || !b.awake) {
+    if (!b.isMovable() || !b.awake) {
       b.force = {0, 0};
       b.torque = 0.0;
       continue;
@@ -648,10 +701,17 @@ void World::updateSleeping() {
   if (!settings.allowSleeping) return;
 
   const double linSq = settings.sleepLinearTolerance * settings.sleepLinearTolerance;
+  // A body jointed to a moving kinematic body is being dragged around and must stay awake.
+  std::vector<char> driven(n, 0);
+  for (const Joint& j : joints_) {
+    if (body(j.def().a).isMovingKinematic()) driven[static_cast<std::size_t>(j.def().b)] = 1;
+    if (body(j.def().b).isMovingKinematic()) driven[static_cast<std::size_t>(j.def().a)] = 1;
+  }
   std::vector<double> islandRest(n, std::numeric_limits<double>::max());
   for (Body& b : bodies_) {
     if (!b.isDynamic() || !b.awake) continue;
-    const bool resting = b.allowSleep && lengthSq(b.velocity) <= linSq && std::fabs(b.angularVelocity) <= settings.sleepAngularTolerance;
+    const bool resting = b.allowSleep && driven[static_cast<std::size_t>(b.id)] == 0 && lengthSq(b.velocity) <= linSq &&
+                         std::fabs(b.angularVelocity) <= settings.sleepAngularTolerance;
     b.sleepTime = resting ? b.sleepTime + settings.dt : 0.0;
     double& rest = islandRest[static_cast<std::size_t>(findRoot(parent, b.id))];
     rest = std::min(rest, b.sleepTime);
@@ -700,7 +760,7 @@ double World::kineticEnergy() const {
 double World::potentialEnergy() const {
   double e = 0.0;
   for (const Body& b : bodies_) {
-    if (b.isDynamic()) e += b.potentialEnergy(settings.gravity);
+    if (b.isDynamic()) e += b.potentialEnergy(settings.gravity * b.gravityScale);
   }
   return e;
 }
