@@ -144,25 +144,29 @@ std::string renderSvg(const World& world, const AABB& view, const RenderOptions&
           << fmt((a.hi.x - a.lo.x) * proj.scale) << "\" height=\"" << fmt((a.hi.y - a.lo.y) * proj.scale)
           << "\" fill=\"none\" stroke=\"#334155\" stroke-width=\"1\"/>\n";
     }
-    if (b.shape.type() == ShapeType::Circle) {
-      const double r = b.shape.radius();
-      out << "<circle cx=\"" << fmt(proj.x(b.position.x)) << "\" cy=\"" << fmt(proj.y(b.position.y)) << "\" r=\""
-          << fmt(r * proj.scale) << "\" fill=\"" << color << "\" " << style << "/>\n";
-      // A spoke shows the rotation.
-      const Vec2 tip = b.position + b.rot.apply({r, 0});
-      if (!sensor) out << "<line x1=\"" << fmt(proj.x(b.position.x)) << "\" y1=\"" << fmt(proj.y(b.position.y)) << "\" x2=\""
-          << fmt(proj.x(tip.x)) << "\" y2=\"" << fmt(proj.y(tip.y)) << "\" stroke=\"#0f172a\" stroke-width=\"1.5\"/>\n";
-    } else {
-      out << "<polygon points=\"";
-      const Transform xf = b.transform();
-      bool first = true;
-      for (const Vec2& v : b.shape.outline()) {
-        const Vec2 p = xf.apply(v);
-        if (!first) out << ' ';
-        out << fmt(proj.x(p.x)) << ',' << fmt(proj.y(p.y));
-        first = false;
+    // A compound is drawn part by part, in the body's colour.
+    for (int part = 0; part < b.fixtureCount(); ++part) {
+      const Shape& shape = b.fixtureShape(part);
+      const Transform xf = b.fixtureTransform(part);
+      if (shape.type() == ShapeType::Circle) {
+        const double r = shape.radius();
+        out << "<circle cx=\"" << fmt(proj.x(xf.p.x)) << "\" cy=\"" << fmt(proj.y(xf.p.y)) << "\" r=\""
+            << fmt(r * proj.scale) << "\" fill=\"" << color << "\" " << style << "/>\n";
+        // A spoke shows the rotation.
+        const Vec2 tip = xf.p + xf.q.apply({r, 0});
+        if (!sensor) out << "<line x1=\"" << fmt(proj.x(xf.p.x)) << "\" y1=\"" << fmt(proj.y(xf.p.y)) << "\" x2=\""
+            << fmt(proj.x(tip.x)) << "\" y2=\"" << fmt(proj.y(tip.y)) << "\" stroke=\"#0f172a\" stroke-width=\"1.5\"/>\n";
+      } else {
+        out << "<polygon points=\"";
+        bool first = true;
+        for (const Vec2& v : shape.outline()) {
+          const Vec2 p = xf.apply(v);
+          if (!first) out << ' ';
+          out << fmt(proj.x(p.x)) << ',' << fmt(proj.y(p.y));
+          first = false;
+        }
+        out << "\" fill=\"" << color << "\" " << style << "/>\n";
       }
-      out << "\" fill=\"" << color << "\" " << style << "/>\n";
     }
   }
 
