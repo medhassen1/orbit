@@ -632,6 +632,7 @@ void World::findTimesOfImpact(std::vector<double>& fraction) {
   const double dt = settings.dt;
   for (Body& a : bodies_) {
     if (!a.isDynamic() || !a.awake || a.sensor) continue;
+    if (a.isCompound()) continue;  // a compound is not swept: its parts do not share one rotation centre
     const Sweep sa = sweepOf(a, dt);
     const double travel = length(sa.velocity) * dt + std::fabs(sa.angularVelocity) * dt * a.boundingRadius();
     if (!a.bullet && travel <= settings.ccdThreshold * a.coreRadius()) continue;
@@ -645,6 +646,20 @@ void World::findTimesOfImpact(std::vector<double>& fraction) {
       if (jointPairs_.count(std::make_pair(std::min(a.id, b.id), std::max(a.id, b.id))) != 0) continue;
       const Sweep sb = sweepOf(b, dt);
       if (!path.overlaps(sweptBounds(b, sb))) continue;
+      if (b.isCompound()) {
+        // Only a compound at rest can be swept against, part by part.
+        if (sb.velocity != Vec2(0, 0) || sb.angularVelocity != 0.0) continue;
+        for (int k = 0; k < b.fixtureCount(); ++k) {
+          const Transform xf = b.fixtureTransform(k);
+          Sweep part;
+          part.position = xf.p;
+          part.angle = xf.q.angle();
+          part.dt = dt;
+          const TimeOfImpact hit = timeOfImpact(a.shape, sa, b.fixtureShape(k), part);
+          if (hit.hit) earliest = std::min(earliest, hit.t);
+        }
+        continue;
+      }
       const TimeOfImpact toi = timeOfImpact(a.shape, sa, b.shape, sb);
       if (!toi.hit) continue;
       earliest = std::min(earliest, toi.t);
