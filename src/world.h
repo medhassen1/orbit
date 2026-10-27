@@ -11,6 +11,7 @@
 #include "collision.h"
 #include "contact_constraint.h"
 #include "joint.h"
+#include "query.h"
 
 namespace orbit {
 
@@ -127,6 +128,17 @@ class World {
   const std::vector<SensorEvent>& eventLog() const { return eventLog_; }
   // Called for each event as it happens, in addition to recording it.
   std::function<void(const SensorEvent&)> onSensorEvent;
+
+  // ---- queries (see query.h) ----
+  // Casts a ray from `from` to `to`; the hits' fractions run from 0 to 1 along it.
+  std::vector<RayHit> rayCast(Vec2 from, Vec2 to, RayMode mode = RayMode::Closest, const QueryFilter& filter = {}) const;
+  bool rayCastClosest(Vec2 from, Vec2 to, RayHit& hit, const QueryFilter& filter = {}) const;
+  // Bodies whose bounding box overlaps `box`, in id order (cheap, may include near misses).
+  std::vector<int> queryAABB(const AABB& box, const QueryFilter& filter = {}) const;
+  // Bodies whose shape contains the point.
+  std::vector<int> queryPoint(Vec2 p, const QueryFilter& filter = {}) const;
+  // Bodies whose shape truly overlaps a circle.
+  std::vector<int> queryCircle(Vec2 center, double radius, const QueryFilter& filter = {}) const;
 
   const std::vector<Manifold>& manifolds() const { return manifolds_; }
   const StepStats& stats() const { return stats_; }
