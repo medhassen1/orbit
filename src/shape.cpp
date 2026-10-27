@@ -215,6 +215,30 @@ int Shape::supportIndex(Vec2 dir) const {
   return best;
 }
 
+std::vector<Vec2> Shape::outline(int arcSegmentsPerQuarter) const {
+  if (type_ == ShapeType::Circle) {
+    const int n = std::max(8, 4 * arcSegmentsPerQuarter);
+    std::vector<Vec2> pts;
+    for (int i = 0; i < n; ++i) pts.push_back(Rot(2.0 * kPi * i / n).apply({radius_, 0.0}));
+    return pts;
+  }
+  if (radius_ <= 0.0) return vertices_;
+  const std::size_t n = vertices_.size();
+  std::vector<Vec2> pts;
+  for (std::size_t i = 0; i < n; ++i) {
+    // Arc around vertex i, from the previous edge's normal to this edge's normal.
+    const Vec2 prev = normals_[(i + n - 1) % n];
+    const Vec2 next = normals_[i];
+    const double theta = std::atan2(std::fabs(cross(prev, next)), dot(prev, next));
+    const int steps = std::max(1, static_cast<int>(std::ceil(theta / (0.5 * kPi) * arcSegmentsPerQuarter)));
+    for (int k = 0; k <= steps; ++k) {
+      const double a = theta * static_cast<double>(k) / steps;
+      pts.push_back(vertices_[i] + Rot(a).apply(prev) * radius_);
+    }
+  }
+  return pts;
+}
+
 bool Shape::containsLocal(Vec2 p) const {
   if (type_ == ShapeType::Circle) return lengthSq(p) <= radius_ * radius_;
   bool insideCore = true;

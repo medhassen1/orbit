@@ -65,6 +65,10 @@ class Shape {
   // True when a point in the local frame is inside the shape.
   bool containsLocal(Vec2 p) const;
 
+  // The outline as a counter-clockwise polyline in the local frame, for drawing.
+  // Rounded corners are approximated by `arcSegmentsPerQuarter` segments per quarter turn.
+  std::vector<Vec2> outline(int arcSegmentsPerQuarter = 4) const;
+
  private:
   ShapeType type_ = ShapeType::Circle;
   double radius_ = 0.0;
