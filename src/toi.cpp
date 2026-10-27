@@ -51,7 +51,7 @@ double polygonCircleSeparation(const Shape& poly, Vec2 pp, double ap, const Shap
   Vec2 dirLocal;
   const double d = polygonPointDistance(poly, r.applyInv(pc - pp), dirLocal);
   axis = r.apply(dirLocal);
-  return d - circle.radius();
+  return d - circle.radius() - poly.radius();
 }
 
 // Largest separation over the faces of `a`, measured against polygon `b`.
@@ -129,12 +129,16 @@ double shapeSeparation(const Shape& a, Vec2 pa, double angleA, const Shape& b, V
   Vec2 axisA, axisB;
   const double sa = faceSeparation(a, pa, ra, b, pb, rb, axisA);
   const double sb = faceSeparation(b, pb, rb, a, pa, ra, axisB);
+  // Rounded corners push the surfaces out by their radii. (The face axes give a lower
+  // bound on the distance between the cores, so near a rounded corner this errs on
+  // the side of a smaller gap, which the sweep treats as safe.)
+  const double skin = a.radius() + b.radius();
   if (sa >= sb) {
     axis = axisA;
-    return sa;
+    return sa - skin;
   }
   axis = -axisB;
-  return sb;
+  return sb - skin;
 }
 
 TimeOfImpact timeOfImpact(const Shape& a, const Sweep& sa, const Shape& b, const Sweep& sb, double target) {
