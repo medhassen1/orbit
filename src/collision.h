@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "body.h"
 
@@ -36,8 +37,14 @@ struct Manifold {
   double restitution = 0.0;
 };
 
-// Narrowphase dispatch. Returns true and fills the manifold when the bodies overlap.
+// Narrowphase dispatch for two single shapes. Returns true and fills the manifold when
+// they overlap. Friction and restitution are left for the caller.
 bool collide(const Body& a, const Body& b, Manifold& m);
+
+// Collides two whole bodies, part by part for compound bodies, and appends one manifold
+// per touching pair of parts (cleared first). Fills in the fixture ids and the
+// combined friction and restitution of the parts that touch.
+void collideBodies(const Body& a, const Body& b, std::vector<Manifold>& out);
 
 bool collideCircles(const Body& a, const Body& b, Manifold& m);
 // poly must hold a polygon and circle a circle; the normal points from poly to circle.

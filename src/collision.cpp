@@ -1,6 +1,7 @@
 #include "collision.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace orbit {
@@ -276,6 +277,68 @@ bool collide(const Body& a, const Body& b, Manifold& m) {
     return true;
   }
   return collidePolygonCircle(a, b, m);
+}
+
+}  // namespace orbit
+
+namespace orbit {
+
+namespace {
+
+// A stand-in body for one part of a compound: the part's shape at the part's pose.
+Body partView(const Body& body, int index) {
+  Body v;
+  v.id = body.id;
+  const Fixture& f = body.fixtures[static_cast<std::size_t>(index)];
+  const Transform xf = body.fixtureTransform(index);
+  v.shape = f.shape;
+  v.position = xf.p;
+  v.rot = xf.q;
+  v.angle = xf.q.angle();
+  v.friction = f.friction;
+  v.restitution = f.restitution;
+  return v;
+}
+
+}  // namespace
+
+void collideBodies(const Body& a, const Body& b, std::vector<Manifold>& out) {
+  out.clear();
+  if (!a.isCompound() && !b.isCompound()) {
+    Manifold m;
+    if (!collide(a, b, m)) return;
+    m.friction = std::sqrt(a.friction * b.friction);
+    m.restitution = std::max(a.restitution, b.restitution);
+    out.push_back(m);
+    return;
+  }
+  const int na = a.fixtureCount();
+  const int nb = b.fixtureCount();
+  // Views of the compound's parts are built once, not once per pair.
+  std::vector<Body> viewsA, viewsB;
+  if (a.isCompound()) {
+    for (int i = 0; i < na; ++i) viewsA.push_back(partView(a, i));
+  }
+  if (b.isCompound()) {
+    for (int j = 0; j < nb; ++j) viewsB.push_back(partView(b, j));
+  }
+  for (int i = 0; i < na; ++i) {
+    const Body* pa = a.isCompound() ? &viewsA[static_cast<std::size_t>(i)] : &a;
+    const AABB boxA = pa->aabb().expanded(kContactMargin);
+    for (int j = 0; j < nb; ++j) {
+      const Body* pb = b.isCompound() ? &viewsB[static_cast<std::size_t>(j)] : &b;
+      if (!boxA.overlaps(pb->aabb())) continue;
+      Manifold m;
+      if (!collide(*pa, *pb, m)) continue;
+      m.a = a.id;
+      m.b = b.id;
+      m.fixtureA = i;
+      m.fixtureB = j;
+      m.friction = std::sqrt(pa->friction * pb->friction);
+      m.restitution = std::max(pa->restitution, pb->restitution);
+      out.push_back(m);
+    }
+  }
 }
 
 }  // namespace orbit
