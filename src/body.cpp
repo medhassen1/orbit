@@ -1,5 +1,7 @@
 #include "body.h"
 
+#include <cmath>
+
 namespace orbit {
 
 Body Body::create(const Shape& shape, const BodyDef& def) {
@@ -17,7 +19,10 @@ Body Body::create(const Shape& shape, const BodyDef& def) {
   b.restitution = def.restitution;
   b.linearDamping = def.linearDamping;
   b.angularDamping = def.angularDamping;
-  b.isStatic = def.isStatic;
+  b.isStatic = def.isStatic && !def.kinematic;
+  b.kinematic = def.kinematic;
+  b.fixedRotation = def.fixedRotation;
+  b.gravityScale = def.gravityScale;
   b.filter = def.filter;
   b.sensor = def.sensor;
   b.allowSleep = def.allowSleep;
@@ -27,10 +32,17 @@ Body Body::create(const Shape& shape, const BodyDef& def) {
     b.velocity = {0, 0};
     b.angularVelocity = 0.0;
   }
+  if (b.fixedRotation) b.angularVelocity = 0.0;
   return b;
 }
 
 void Body::computeMass() {
+  if (kinematic) {
+    // Infinite mass, but not static: it still moves.
+    mass = inertia = invMass = invInertia = 0.0;
+    isStatic = false;
+    return;
+  }
   if (isStatic || density <= 0.0) {
     isStatic = true;
     mass = inertia = invMass = invInertia = 0.0;
@@ -39,7 +51,12 @@ void Body::computeMass() {
   mass = density * shape.area();
   inertia = density * shape.inertiaPerDensity();
   invMass = 1.0 / mass;
-  invInertia = 1.0 / inertia;
+  invInertia = fixedRotation ? 0.0 : 1.0 / inertia;
+}
+
+Vec2 KinematicDrive::positionAt(double t) const {
+  if (period <= 0.0) return origin;
+  return origin + amplitude * std::sin(2.0 * kPi * t / period + phase);
 }
 
 Transform Body::transform() const {

@@ -23,11 +23,31 @@ struct BodyDef {
   double linearDamping = 0.0;   // 1/s, fraction of velocity lost per second
   double angularDamping = 0.0;  // 1/s
   bool isStatic = false;
+  // A kinematic body is moved by its velocity (or a drive) and is never pushed back:
+  // it has infinite mass, feels no gravity, and carries whatever rests on it.
+  bool kinematic = false;
+  bool fixedRotation = false;   // a dynamic body that never turns (a character, a piston head)
+  double gravityScale = 1.0;    // multiplies world gravity for this body; 0 floats, negative rises
   CollisionFilter filter;
   bool sensor = false;      // reports overlaps but never pushes anything
   bool allowSleep = true;
   bool bullet = false;      // swept against every other body so it cannot tunnel
   std::string name;
+};
+
+// A scripted motion for a kinematic body: it swings along `amplitude` as a sine
+// wave and spins at a constant rate. The world turns this into a velocity each
+// step, so contacts see the platform's real speed and carry riders with it.
+struct KinematicDrive {
+  Vec2 origin;              // centre of the swing, in world space
+  Vec2 amplitude;           // peak displacement from the origin
+  double period = 0.0;      // seconds per swing; 0 means no translation
+  double phase = 0.0;       // radians
+  double angularSpeed = 0.0;  // rad/s, constant spin
+  double angle0 = 0.0;        // angle at time zero
+
+  Vec2 positionAt(double t) const;
+  double angleAt(double t) const { return angle0 + angularSpeed * t; }
 };
 
 struct Body {
@@ -54,6 +74,11 @@ struct Body {
   double linearDamping = 0.0;
   double angularDamping = 0.0;
   bool isStatic = false;
+  bool kinematic = false;
+  bool fixedRotation = false;
+  double gravityScale = 1.0;
+  bool hasDrive = false;
+  KinematicDrive drive;
 
   CollisionFilter filter;
   // A sensor detects overlaps (see World::events) without colliding.
@@ -77,6 +102,11 @@ struct Body {
   void setAngle(double a);
 
   bool isDynamic() const { return invMass > 0.0; }
+  bool isKinematic() const { return kinematic; }
+  // True for a body that changes position by itself: dynamic or kinematic (but not static).
+  bool isMovable() const { return isDynamic() || kinematic; }
+  // A kinematic body that is currently going somewhere.
+  bool isMovingKinematic() const { return kinematic && (velocity != Vec2(0, 0) || angularVelocity != 0.0 || hasDrive); }
 
   // Velocity of the material point at the given world position.
   Vec2 velocityAt(Vec2 worldPoint) const { return velocity + cross(angularVelocity, worldPoint - position); }
