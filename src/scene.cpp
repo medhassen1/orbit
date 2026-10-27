@@ -75,7 +75,8 @@ namespace {
 
 const char* const kBodyKeys[] = {"pos",     "angle",    "vel",      "omega",  "density", "friction", "restitution",
                                  "static",  "damping", "spin_damping", "name",     "radius",   "size",   "points",  "repeat",
-                                 "sensor",  "category", "mask",    "group",   "nosleep", "bullet"};
+                                 "sensor",  "category", "mask",    "group",   "nosleep", "bullet", "kinematic", "fixedrotation",
+                                 "gravityscale", "swing", "period", "phase", "round", "length"};
 
 void rejectUnknownKeys(int line, const Options& opts) {
   for (const auto& kv : opts.items) {
@@ -93,15 +94,26 @@ Shape buildShape(int line, const std::string& kind, const Options& opts) {
       if (!opts.has("radius")) throw SceneError(line, "circle needs radius=");
       return Shape::circle(parseNumber(line, opts.get("radius"), "radius"));
     }
+    if (kind == "capsule") {
+      if (!opts.has("length") || !opts.has("radius")) throw SceneError(line, "capsule needs length= and radius=");
+      return Shape::capsule(parseNumber(line, opts.get("length"), "length"), parseNumber(line, opts.get("radius"), "radius"));
+    }
+    if (opts.has("radius") && opts.has("round")) throw SceneError(line, "use either radius= (grows the shape) or round= (rounds its corners), not both");
     if (kind == "box") {
       if (!opts.has("size")) throw SceneError(line, "box needs size=w,h");
       Vec2 size = parseVec(line, opts.get("size"), "size");
+      if (opts.has("round")) return Shape::roundedBox(size.x, size.y, parseNumber(line, opts.get("round"), "round"));
+      if (opts.has("radius")) {
+        const double r = parseNumber(line, opts.get("radius"), "radius");
+        return Shape::polygon({{-size.x / 2, -size.y / 2}, {size.x / 2, -size.y / 2}, {size.x / 2, size.y / 2}, {-size.x / 2, size.y / 2}}, r);
+      }
       return Shape::box(size.x, size.y);
     }
+    if (opts.has("round")) throw SceneError(line, "round= is only for boxes; give a polygon radius= to round its corners");
     if (!opts.has("points")) throw SceneError(line, "polygon needs points=x,y;x,y;...");
     std::vector<Vec2> pts;
     for (const std::string& p : split(opts.get("points"), ';')) pts.push_back(parseVec(line, p, "points"));
-    return Shape::polygon(pts);
+    return Shape::polygon(pts, opts.has("radius") ? parseNumber(line, opts.get("radius"), "radius") : 0.0);
   } catch (const std::invalid_argument& e) {
     throw SceneError(line, e.what());
   }
@@ -139,6 +151,26 @@ void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const 
   def.allowSleep = !opts.has("nosleep");
   def.bullet = opts.has("bullet");
   if (def.bullet && def.isStatic) throw SceneError(line, "a static body cannot be a bullet");
+  def.kinematic = opts.has("kinematic");
+  if (def.kinematic && def.isStatic) throw SceneError(line, "a body cannot be both static and kinematic");
+  if (def.kinematic && def.bullet) throw SceneError(line, "a kinematic body cannot be a bullet");
+  def.fixedRotation = opts.has("fixedrotation");
+  if (opts.has("gravityscale")) def.gravityScale = parseNumber(line, opts.get("gravityscale"), "gravityscale");
+  const bool swings = opts.has("swing");
+  if ((swings || opts.has("period") || opts.has("phase")) && !def.kinematic) {
+    throw SceneError(line, "swing=, period= and phase= drive a kinematic body; add the 'kinematic' flag");
+  }
+  Vec2 swingAmplitude{0, 0};
+  double swingPeriod = 0.0, swingPhase = 0.0;
+  if (swings) {
+    swingAmplitude = parseVec(line, opts.get("swing"), "swing");
+    if (!opts.has("period")) throw SceneError(line, "swing= needs period=seconds");
+    swingPeriod = parseNumber(line, opts.get("period"), "period");
+    if (!(swingPeriod > 0.0)) throw SceneError(line, "period must be positive");
+    if (opts.has("phase")) swingPhase = degToRad(parseNumber(line, opts.get("phase"), "phase"));
+  } else if (opts.has("period") || opts.has("phase")) {
+    throw SceneError(line, "period= and phase= need swing=dx,dy");
+  }
   if (opts.has("category")) def.filter.category = parseMask(line, opts.get("category"), "category");
   if (opts.has("mask")) def.filter.mask = parseMask(line, opts.get("mask"), "mask");
   if (opts.has("group")) {
@@ -163,6 +195,16 @@ void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const 
     d.position = def.position + step * static_cast<double>(i);
     if (!baseName.empty() && count > 1) d.name = baseName + std::to_string(i);
     const int id = world.addBody(shape, d);
+    if (swings) {
+      Body& b = world.body(id);
+      b.hasDrive = true;
+      b.drive.origin = b.position;
+      b.drive.amplitude = swingAmplitude;
+      b.drive.period = swingPeriod;
+      b.drive.phase = swingPhase;
+      b.drive.angle0 = b.angle;
+      b.drive.angularSpeed = b.angularVelocity;  // omega= keeps spinning a swinging platform
+    }
     if (!d.name.empty()) {
       if (names.count(d.name) != 0) throw SceneError(line, "body name '" + d.name + "' is already used");
       names[d.name] = id;
@@ -402,7 +444,7 @@ Scene parseScene(std::istream& in) {
       expectArgs(line, tok, 1, "sleeping on|off");
       if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "sleeping expects on or off");
       s.allowSleeping = tok[1] == "on";
-    } else if (cmd == "circle" || cmd == "box" || cmd == "polygon") {
+    } else if (cmd == "circle" || cmd == "box" || cmd == "polygon" || cmd == "capsule") {
       addBodies(line, scene, names, cmd, optionsFrom(tok, 1));
     } else {
       throw SceneError(line, "unknown directive '" + cmd + "'");
