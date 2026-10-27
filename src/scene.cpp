@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstdint>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <sstream>
 #include <vector>
@@ -130,11 +131,11 @@ std::uint32_t parseMask(int line, const std::string& text, const std::string& wh
   return static_cast<std::uint32_t>(v);
 }
 
-void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const std::string& kind, const Options& opts) {
+// Reads the body options of a line (position, material, flags, repeat, ...) and creates the
+// bodies with `make`, which turns each BodyDef into a body of the caller's choosing.
+void addBodiesWith(int line, Scene& scene, std::map<std::string, int>& names, const Options& opts,
+                   const std::function<int(const BodyDef&)>& make) {
   World& world = scene.world;
-  rejectUnknownKeys(line, opts);
-  Shape shape = buildShape(line, kind, opts);
-
   BodyDef def;
   if (opts.has("pos")) def.position = parseVec(line, opts.get("pos"), "pos");
   if (opts.has("angle")) def.angle = degToRad(parseNumber(line, opts.get("angle"), "angle"));
@@ -194,7 +195,7 @@ void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const 
     BodyDef d = def;
     d.position = def.position + step * static_cast<double>(i);
     if (!baseName.empty() && count > 1) d.name = baseName + std::to_string(i);
-    const int id = world.addBody(shape, d);
+    const int id = make(d);
     if (swings) {
       Body& b = world.body(id);
       b.hasDrive = true;
@@ -212,6 +213,69 @@ void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const 
   }
 }
 
+
+void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const std::string& kind, const Options& opts) {
+  rejectUnknownKeys(line, opts);
+  const Shape shape = buildShape(line, kind, opts);
+  addBodiesWith(line, scene, names, opts, [&](const BodyDef& d) { return scene.world.addBody(shape, d); });
+}
+
+// ---- compound bodies ----------------------------------------------------
+
+// One `part` line waiting for the rest of its compound.
+struct PendingPart {
+  int line;
+  std::string kind;
+  Options opts;
+};
+
+struct PendingCompound {
+  bool open = false;
+  int line = 0;
+  Options opts;
+  std::vector<PendingPart> parts;
+};
+
+const char* const kPartKeys[] = {"radius", "size", "points", "round", "length", "offset", "angle", "density", "friction", "restitution"};
+const char* const kShapeKeys[] = {"radius", "size", "points", "round", "length"};
+
+void rejectUnknownPartKeys(int line, const Options& opts) {
+  for (const auto& kv : opts.items) {
+    bool known = false;
+    for (const char* k : kPartKeys) known = known || kv.first == k;
+    if (!known) throw SceneError(line, "unknown part option '" + kv.first + "'");
+  }
+}
+
+void flushCompound(Scene& scene, std::map<std::string, int>& names, PendingCompound& pending) {
+  if (!pending.open) return;
+  pending.open = false;
+  const int line = pending.line;
+  if (pending.parts.empty()) throw SceneError(line, "a compound needs at least one 'part' line after it");
+  rejectUnknownKeys(line, pending.opts);
+  for (const char* k : kShapeKeys) {
+    if (pending.opts.has(k)) throw SceneError(line, std::string(k) + "= belongs on a 'part' line, not on the compound itself");
+  }
+  addBodiesWith(line, scene, names, pending.opts, [&](const BodyDef& d) {
+    std::vector<FixtureDef> defs;
+    for (const PendingPart& p : pending.parts) {
+      rejectUnknownPartKeys(p.line, p.opts);
+      FixtureDef f;
+      f.shape = buildShape(p.line, p.kind, p.opts);
+      f.density = d.density;
+      f.friction = d.friction;
+      f.restitution = d.restitution;
+      if (p.opts.has("offset")) f.offset = parseVec(p.line, p.opts.get("offset"), "offset");
+      if (p.opts.has("angle")) f.angle = degToRad(parseNumber(p.line, p.opts.get("angle"), "angle"));
+      if (p.opts.has("density")) f.density = parseNumber(p.line, p.opts.get("density"), "density");
+      if (p.opts.has("friction")) f.friction = parseNumber(p.line, p.opts.get("friction"), "friction");
+      if (p.opts.has("restitution")) f.restitution = parseNumber(p.line, p.opts.get("restitution"), "restitution");
+      if (f.density < 0 || f.friction < 0 || f.restitution < 0) throw SceneError(p.line, "material values must not be negative");
+      defs.push_back(f);
+    }
+    return scene.world.addBody(Body::createCompound(defs, d));
+  });
+}
 
 Options optionsFrom(const std::vector<std::string>& tok, std::size_t first) {
   Options opts;
@@ -347,6 +411,7 @@ void expectArgs(int line, const std::vector<std::string>& tok, std::size_t n, co
 Scene parseScene(std::istream& in) {
   Scene scene;
   std::map<std::string, int> names;  // body name -> id, for joints
+  PendingCompound pending;           // a `compound` line collects its `part` lines before the body is made
   std::string raw;
   int line = 0;
   while (std::getline(in, raw)) {
@@ -360,7 +425,23 @@ Scene parseScene(std::istream& in) {
 
     const std::string& cmd = tok[0];
     WorldSettings& s = scene.world.settings;
-    if (cmd == "gravity") {
+    if (cmd != "part") flushCompound(scene, names, pending);  // any other line ends the compound
+    if (cmd == "compound") {
+      pending.open = true;
+      pending.line = line;
+      pending.opts = optionsFrom(tok, 1);
+      pending.parts.clear();
+    } else if (cmd == "endcompound") {
+      expectArgs(line, tok, 0, "endcompound");
+    } else if (cmd == "part") {
+      if (!pending.open) throw SceneError(line, "'part' belongs after a 'compound' line");
+      if (tok.size() < 2) throw SceneError(line, "usage: part circle|box|polygon|capsule options...");
+      const std::string& kind = tok[1];
+      if (kind != "circle" && kind != "box" && kind != "polygon" && kind != "capsule") {
+        throw SceneError(line, "unknown part shape '" + kind + "' (use circle, box, polygon or capsule)");
+      }
+      pending.parts.push_back({line, kind, optionsFrom(tok, 2)});
+    } else if (cmd == "gravity") {
       expectArgs(line, tok, 2, "gravity gx gy");
       s.gravity = {parseNumber(line, tok[1], "gravity x"), parseNumber(line, tok[2], "gravity y")};
     } else if (cmd == "timestep") {
@@ -450,6 +531,7 @@ Scene parseScene(std::istream& in) {
       throw SceneError(line, "unknown directive '" + cmd + "'");
     }
   }
+  flushCompound(scene, names, pending);
   return scene;
 }
 
