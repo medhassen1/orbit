@@ -29,6 +29,12 @@ struct BodyDef {
   bool kinematic = false;
   bool fixedRotation = false;   // a dynamic body that never turns (a character, a piston head)
   double gravityScale = 1.0;    // multiplies world gravity for this body; 0 floats, negative rises
+  // A walker steers its horizontal velocity toward `walkSpeed` (m/s along x), changing it by at
+  // most `walkAccel` m/s per second, like the sideways control of a game character. Friction
+  // against the ground does the rest. A walker never falls asleep.
+  bool walks = false;
+  double walkSpeed = 0.0;
+  double walkAccel = 30.0;
   CollisionFilter filter;
   bool sensor = false;      // reports overlaps but never pushes anything
   bool allowSleep = true;
@@ -104,6 +110,9 @@ struct Body {
   bool kinematic = false;
   bool fixedRotation = false;
   double gravityScale = 1.0;
+  bool walks = false;
+  double walkSpeed = 0.0;
+  double walkAccel = 30.0;
   bool hasDrive = false;
   KinematicDrive drive;
 

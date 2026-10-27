@@ -26,9 +26,12 @@ Body Body::create(const Shape& shape, const BodyDef& def) {
   b.kinematic = def.kinematic;
   b.fixedRotation = def.fixedRotation;
   b.gravityScale = def.gravityScale;
+  b.walks = def.walks;
+  b.walkSpeed = def.walkSpeed;
+  b.walkAccel = def.walkAccel;
   b.filter = def.filter;
   b.sensor = def.sensor;
-  b.allowSleep = def.allowSleep;
+  b.allowSleep = def.allowSleep && !def.walks;
   b.bullet = def.bullet;
   b.computeMass();
   if (b.isStatic) {
@@ -70,9 +73,12 @@ Body Body::createCompound(const std::vector<FixtureDef>& parts, const BodyDef& d
   b.kinematic = def.kinematic;
   b.fixedRotation = def.fixedRotation;
   b.gravityScale = def.gravityScale;
+  b.walks = def.walks;
+  b.walkSpeed = def.walkSpeed;
+  b.walkAccel = def.walkAccel;
   b.filter = def.filter;
   b.sensor = def.sensor;
-  b.allowSleep = def.allowSleep;
+  b.allowSleep = def.allowSleep && !def.walks;
   b.bullet = def.bullet;
 
   // A body is dynamic only if some part has density; otherwise it is static (or kinematic).
