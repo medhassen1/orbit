@@ -2,8 +2,17 @@
 
 #include <iosfwd>
 #include <string>
+#include <vector>
+
+#include "vec2.h"
 
 namespace orbit {
+
+// A ray to cast through the final state of the simulation.
+struct RayArg {
+  Vec2 from;
+  Vec2 to;
+};
 
 struct CliOptions {
   std::string scenePath;
@@ -25,6 +34,8 @@ struct CliOptions {
   bool checksum = false;
   bool stats = false;
   bool events = false;       // print the sensor event log
+  bool contactEvents = false;  // record and print when solid bodies start and stop touching
+  std::vector<RayArg> rays;    // rays to cast at the end, printing what they hit
   bool hideJoints = false;   // leave joints out of SVG frames
   bool motion = false;       // draw each body's path over the next step in SVG frames
   bool help = false;

@@ -1,6 +1,7 @@
 #include "cli.h"
 
 #include <cerrno>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -41,6 +42,8 @@ const char* usageText() {
          "  --checksum      print a hash of the final state\n"
          "  --stats         print energy, momentum, contact, sleeping and joint statistics\n"
          "  --events        print sensor begin/end events\n"
+         "  --contact-events  print when solid bodies start and stop touching, with impact speeds\n"
+         "  --ray X0,Y0,X1,Y1 cast a ray through the final state and print what it hits (repeatable)\n"
          "  --no-joints     do not draw joints in SVG frames\n"
          "  --version       print the version\n"
          "  --help          show this message\n";
@@ -84,6 +87,25 @@ bool parseArgs(int argc, const char* const* argv, CliOptions& out, std::string& 
       out.stats = true;
     } else if (a == "--events") {
       out.events = true;
+    } else if (a == "--contact-events") {
+      out.contactEvents = true;
+    } else if (a == "--ray") {
+      const char* v = value("--ray");
+      if (!v) return false;
+      double n[4];
+      const char* p = v;
+      bool ok = true;
+      for (int k = 0; k < 4 && ok; ++k) {
+        char* end = nullptr;
+        n[k] = std::strtod(p, &end);
+        ok = end != p && std::isfinite(n[k]) && (k == 3 ? *end == '\0' : *end == ',');
+        if (ok && k < 3) p = end + 1;
+      }
+      if (!ok) {
+        error = "--ray expects four comma-separated numbers: x0,y0,x1,y1";
+        return false;
+      }
+      out.rays.push_back({{n[0], n[1]}, {n[2], n[3]}});
     } else if (a == "--no-joints") {
       out.hideJoints = true;
     } else if (a == "--aabbs") {
@@ -183,6 +205,7 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   if (o.dt > 0.0) world.settings.dt = o.dt;
   if (o.substeps > 0) world.settings.substeps = o.substeps;
   if (o.noSweep) world.settings.continuous = false;
+  if (o.contactEvents) world.settings.recordContactEvents = true;
   const AABB view = scene.hasView ? scene.view : fitView(world);
 
   std::ofstream csvFile;
@@ -279,6 +302,39 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
       out << "step " << e.step << ": " << label(e.other) << (e.kind == SensorEvent::Kind::Begin ? " entered " : " left ")
           << label(e.sensor) << "\n";
     }
+  }
+  if (o.contactEvents) {
+    auto label = [&](int id) {
+      const std::string& n = world.body(id).name;
+      return n.empty() ? "#" + std::to_string(id) : n;
+    };
+    for (const ContactEvent& e : world.contactEventLog()) {
+      out << "step " << e.step << ": " << label(e.a) << " and " << label(e.b);
+      if (e.kind == ContactEvent::Kind::Begin) {
+        char buf[48];
+        std::snprintf(buf, sizeof buf, " touched at %.2f m/s", e.impactSpeed);
+        out << buf;
+      } else if (e.kind == ContactEvent::Kind::End) {
+        out << " separated";
+      } else {
+        out << " stay";
+      }
+      out << "\n";
+    }
+  }
+  for (const RayArg& r : o.rays) {
+    char buf[200];
+    std::snprintf(buf, sizeof buf, "ray (%g, %g) -> (%g, %g): ", r.from.x, r.from.y, r.to.x, r.to.y);
+    out << buf;
+    RayHit hit;
+    if (!world.rayCastClosest(r.from, r.to, hit)) {
+      out << "no hit\n";
+      continue;
+    }
+    const std::string& n = world.body(hit.body).name;
+    std::snprintf(buf, sizeof buf, " at (%.3f, %.3f), fraction %.3f, normal (%.3f, %.3f)%s\n", hit.point.x, hit.point.y, hit.fraction,
+                  hit.normal.x, hit.normal.y, hit.startedInside ? ", started inside" : "");
+    out << "hit " << (n.empty() ? "#" + std::to_string(hit.body) : n) << buf;
   }
   if (o.checksum) {
     char buf[64];
