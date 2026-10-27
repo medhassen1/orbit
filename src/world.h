@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -92,6 +93,9 @@ struct CachedContact {
   double normalImpulse = 0.0;
   double tangentImpulse = 0.0;
 };
+
+// Identifies one touching pair of shapes: the two bodies and the part of each.
+using ManifoldKey = std::array<int, 4>;
 
 struct CachedManifold {
   int count = 0;
@@ -212,7 +216,7 @@ class World {
   long stepCount_ = 0;
   double simTime_ = 0.0;  // advanced by every (sub)step; drives kinematic motion
 
-  std::map<std::pair<int, int>, CachedManifold> cache_;  // ordered map keeps runs deterministic
+  std::map<ManifoldKey, CachedManifold> cache_;  // ordered map keeps runs deterministic
 
   void stepOnce();
   void integrateForces();

@@ -28,6 +28,8 @@ struct ContactPoint {
 struct Constraint {
   Body* a;
   Body* b;
+  int fixtureA = 0;  // which part of each body (see Manifold)
+  int fixtureB = 0;
   Vec2 normal;
   Vec2 tangent;
   double friction;

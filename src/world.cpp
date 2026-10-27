@@ -148,26 +148,29 @@ void World::detectCollisions() {
   stats_ = StepStats{};
   stats_.pairs = static_cast<int>(pairs.size());
   std::set<std::pair<int, int>> overlaps;
+  std::vector<Manifold> found;
   for (const BodyPair& p : pairs) {
     if (jointPairs_.count(p) != 0) continue;  // jointed bodies ignore each other
     Body& a = body(p.first);
     Body& b = body(p.second);
-    Manifold m;
-    if (!collide(a, b, m)) continue;
-    m.friction = std::sqrt(a.friction * b.friction);
-    m.restitution = std::max(a.restitution, b.restitution);
+    collideBodies(a, b, found);
+    if (found.empty()) continue;
     if (a.sensor || b.sensor) {
       // Sensors only report true overlap, not the speculative margin.
       bool inside = false;
-      for (int i = 0; i < m.count; ++i) inside = inside || m.contacts[i].penetration > 0.0;
+      for (const Manifold& m : found) {
+        for (int i = 0; i < m.count; ++i) inside = inside || m.contacts[i].penetration > 0.0;
+      }
       if (inside) overlaps.insert(a.sensor ? std::make_pair(a.id, b.id) : std::make_pair(b.id, a.id));
       continue;
     }
     // Something awake touching a sleeper wakes the sleeper's whole island.
     if (!a.awake) wake(a.id);
     if (!b.awake) wake(b.id);
-    manifolds_.push_back(m);
-    stats_.contacts += m.count;
+    for (const Manifold& m : found) {
+      manifolds_.push_back(m);
+      stats_.contacts += m.count;
+    }
   }
   stats_.manifolds = static_cast<int>(manifolds_.size());
   emitSensorEvents(overlaps);
@@ -297,9 +300,9 @@ Vec2 relativeVelocity(const Constraint& c, const ContactPoint& p) {
   return c.b->velocity + cross(c.b->angularVelocity, p.rB) - c.a->velocity - cross(c.a->angularVelocity, p.rA);
 }
 
-void warmStartConstraint(Constraint& c, const Manifold& m, const std::map<std::pair<int, int>, CachedManifold>& cache,
+void warmStartConstraint(Constraint& c, const Manifold& m, const std::map<ManifoldKey, CachedManifold>& cache,
                          double matchDistance, double scale) {
-  const auto it = cache.find(std::make_pair(m.a, m.b));
+  const auto it = cache.find(ManifoldKey{m.a, m.b, m.fixtureA, m.fixtureB});
   if (it == cache.end()) return;
   const CachedManifold& old = it->second;
   const double matchDistSq = matchDistance * matchDistance;
@@ -476,6 +479,8 @@ void World::solveVelocities() {
     Constraint c;
     c.a = &body(m.a);
     c.b = &body(m.b);
+    c.fixtureA = m.fixtureA;
+    c.fixtureB = m.fixtureB;
     c.normal = m.normal;
     c.tangent = Vec2(m.normal.y, -m.normal.x);
     c.friction = m.friction;
@@ -706,7 +711,7 @@ void World::storeContactCache() {
       cm.points[i] = {c.points[i].worldPoint, c.points[i].id, impact ? 0.0 : c.points[i].normalImpulse,
                       impact ? 0.0 : c.points[i].tangentImpulse};
     }
-    cache_[std::make_pair(c.a->id, c.b->id)] = cm;
+    cache_[ManifoldKey{c.a->id, c.b->id, c.fixtureA, c.fixtureB}] = cm;
   }
 }
 
