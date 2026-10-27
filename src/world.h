@@ -86,6 +86,16 @@ struct ContactReport {
   int points = 0;
 };
 
+// A closed ring of bodies pushed outward by gas pressure, like an inflated balloon. The
+// pressure follows the ideal-gas law, falling as the ring's area grows, so squashing the
+// ring pushes back and stretching it pulls in. Pair it with springs between the
+// particles (see softbody.h) to hold the outline together.
+struct PressureBody {
+  std::vector<int> ring;     // body ids, counter-clockwise around the outline
+  double pressure = 0.0;     // force per unit of edge length when the ring has its rest area
+  double restArea = 0.0;
+};
+
 // Impulses solved for one contact point last step, kept for warm starting.
 struct CachedContact {
   Vec2 point;
@@ -140,6 +150,13 @@ class World {
   int sleepingCount() const;
   void wake(int id);
   void sleep(int id);  // puts the body and everything it is connected to to sleep now
+
+  // Pressure bodies. The ring's rest area is its area now. A clockwise ring is reversed.
+  // Throws std::invalid_argument for fewer than three bodies or unknown ids.
+  int addPressureBody(std::vector<int> ring, double pressure);
+  const std::vector<PressureBody>& pressureBodies() const { return pressureBodies_; }
+  // Area enclosed by the ring of pressure body `id` right now.
+  double pressureArea(int id) const;
 
   // Pushes on bodies. Unlike the Body methods these wake a sleeping body first, and
   // they ignore static and kinematic bodies (which have infinite mass).
@@ -200,6 +217,7 @@ class World {
  private:
   std::vector<Body> bodies_;
   std::vector<Joint> joints_;
+  std::vector<PressureBody> pressureBodies_;
   std::set<std::pair<int, int>> jointPairs_;  // bodies joined without collideConnected
   std::vector<Manifold> manifolds_;
   std::vector<Constraint> constraints_;  // this step's prepared contact rows; only valid inside step()
@@ -219,6 +237,7 @@ class World {
   std::map<ManifoldKey, CachedManifold> cache_;  // ordered map keeps runs deterministic
 
   void stepOnce();
+  void applyPressure();
   void integrateForces();
   void detectCollisions();
   void solveVelocities();
