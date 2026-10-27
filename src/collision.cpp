@@ -1,5 +1,6 @@
 #include "collision.h"
 
+#include <algorithm>
 #include <limits>
 
 namespace orbit {
@@ -31,7 +32,8 @@ bool collidePolygonCircle(const Body& poly, const Body& circle, Manifold& m) {
   const std::vector<Vec2>& verts = poly.shape.vertices();
   const std::vector<Vec2>& norms = poly.shape.normals();
   const std::size_t n = verts.size();
-  const double r = circle.shape.radius();
+  const double circleRadius = circle.shape.radius();
+  const double r = circleRadius + poly.shape.radius();  // the polygon's rounded skin counts as extra circle radius
 
   // Work in the polygon's local frame.
   const Vec2 center = poly.rot.applyInv(circle.position - poly.position);
@@ -83,7 +85,7 @@ bool collidePolygonCircle(const Body& poly, const Body& circle, Manifold& m) {
   m.b = circle.id;
   m.count = 1;
   m.normal = poly.rot.apply(localNormal);
-  m.contacts[0] = {circle.position - m.normal * r, penetration};
+  m.contacts[0] = {circle.position - m.normal * circleRadius, penetration};
   return true;
 }
 
@@ -162,6 +164,38 @@ int clipSegment(Vec2 n, double c, Vec2 face[2], std::uint32_t ids[2], std::uint3
   return sp;
 }
 
+// Closest points of segments p1-q1 and p2-q2, as fractions along each (Ericson, Real-Time Collision Detection).
+void closestSegmentFractions(Vec2 p1, Vec2 q1, Vec2 p2, Vec2 q2, double& s, double& t) {
+  const Vec2 d1 = q1 - p1;
+  const Vec2 d2 = q2 - p2;
+  const Vec2 r = p1 - p2;
+  const double a = dot(d1, d1);
+  const double e = dot(d2, d2);
+  const double f = dot(d2, r);
+  s = t = 0.0;
+  if (a <= kEpsilon && e <= kEpsilon) return;
+  if (a <= kEpsilon) {
+    t = clampValue(f / e, 0.0, 1.0);
+    return;
+  }
+  const double c = dot(d1, r);
+  if (e <= kEpsilon) {
+    s = clampValue(-c / a, 0.0, 1.0);
+    return;
+  }
+  const double b = dot(d1, d2);
+  const double denom = a * e - b * b;
+  s = denom > kEpsilon ? clampValue((b * f - c * e) / denom, 0.0, 1.0) : 0.0;
+  t = (b * s + f) / e;
+  if (t < 0.0) {
+    t = 0.0;
+    s = clampValue(-c / a, 0.0, 1.0);
+  } else if (t > 1.0) {
+    t = 1.0;
+    s = clampValue((b - c) / a, 0.0, 1.0);
+  }
+}
+
 // Prefer polygon A as the reference unless B is clearly better; this keeps
 // the choice stable frame to frame and avoids contact flicker.
 bool biasGreater(double a, double b) { return a >= b * 0.95 + a * 0.01; }
@@ -169,11 +203,15 @@ bool biasGreater(double a, double b) { return a >= b * 0.95 + a * 0.01; }
 }  // namespace
 
 bool collidePolygons(const Body& a, const Body& b, Manifold& m) {
+  // Rounded corners: the shapes touch when their cores are within the sum of the radii.
+  const double ra = a.shape.radius();
+  const double rb = b.shape.radius();
+  const double skin = ra + rb;
   int faceA = 0, faceB = 0;
   const double penA = findLeastPenetration(faceA, a, b);
-  if (penA >= kContactMargin) return false;
+  if (penA >= kContactMargin + skin) return false;
   const double penB = findLeastPenetration(faceB, b, a);
-  if (penB >= kContactMargin) return false;
+  if (penB >= kContactMargin + skin) return false;
 
   const Body* ref;
   const Body* inc;
@@ -190,6 +228,8 @@ bool collidePolygons(const Body& a, const Body& b, Manifold& m) {
     referenceIndex = faceA;
     flip = false;
   }
+  const double refRadius = flip ? rb : ra;
+  const double incRadius = flip ? ra : rb;
 
   Vec2 incidentFace[2];
   std::uint32_t pointIds[2];
@@ -206,18 +246,48 @@ bool collidePolygons(const Body& a, const Body& b, Manifold& m) {
   const double refC = dot(refFaceNormal, v1);
   const double negSide = -dot(sideNormal, v1);
   const double posSide = dot(sideNormal, v2);
+  const std::uint32_t faceId = (flip ? 0x40000000u : 0u) | (static_cast<std::uint32_t>(referenceIndex) << 12);
+
+  // Separated cores with rounded corners: when the closest points are two corners the
+  // contact normal runs between the corner centres, not along either face.
+  if (skin > 0.0 && std::max(penA, penB) > 0.0) {
+    double s = 0.0, t = 0.0;
+    closestSegmentFractions(v1, v2, incidentFace[0], incidentFace[1], s, t);
+    const bool refEnd = s <= 1e-9 || s >= 1.0 - 1e-9;
+    const bool incEnd = t <= 1e-9 || t >= 1.0 - 1e-9;
+    if (refEnd && incEnd) {
+      const Vec2 pr = s < 0.5 ? v1 : v2;
+      const Vec2 pi = t < 0.5 ? incidentFace[0] : incidentFace[1];
+      const Vec2 d = pi - pr;
+      const double dist = length(d);
+      if (dist > skin + kContactMargin) return false;
+      const Vec2 n = dist > kEpsilon ? d / dist : refFaceNormal;
+      const std::uint32_t refVertex = static_cast<std::uint32_t>(s < 0.5 ? i1 : i2);
+      const std::uint32_t incVertex = pointIds[t < 0.5 ? 0 : 1];
+      m.a = a.id;
+      m.b = b.id;
+      m.normal = flip ? -n : n;
+      m.count = 1;
+      const Vec2 point = (pr + pi + n * (refRadius - incRadius)) * 0.5;
+      m.contacts[0] = {point, skin - dist, 0x10000000u | (flip ? 0x40000000u : 0u) | (refVertex << 12) | incVertex};
+      return true;
+    }
+  }
 
   if (clipSegment(-sideNormal, negSide, incidentFace, pointIds, 0x100) < 2) return false;
   if (clipSegment(sideNormal, posSide, incidentFace, pointIds, 0x200) < 2) return false;
-  const std::uint32_t faceId = (flip ? 0x40000000u : 0u) | (static_cast<std::uint32_t>(referenceIndex) << 12);
 
   m.a = a.id;
   m.b = b.id;
   m.normal = flip ? -refFaceNormal : refFaceNormal;
   m.count = 0;
   for (int i = 0; i < 2; ++i) {
-    const double separation = dot(refFaceNormal, incidentFace[i]) - refC;
-    if (separation <= kContactMargin) m.contacts[m.count++] = {incidentFace[i], -separation, faceId | pointIds[i]};
+    const double coreSeparation = dot(refFaceNormal, incidentFace[i]) - refC;
+    const double separation = coreSeparation - skin;
+    if (separation > kContactMargin) continue;
+    // With rounded corners the surfaces, not the cores, meet: put the contact point halfway between them.
+    const Vec2 point = skin > 0.0 ? incidentFace[i] - refFaceNormal * (0.5 * (coreSeparation + incRadius - refRadius)) : incidentFace[i];
+    m.contacts[m.count++] = {point, -separation, faceId | pointIds[i]};
   }
   return m.count > 0;
 }
