@@ -212,42 +212,57 @@ void World::emitContactEvents() {
     contactEventLog_.push_back(e);
     if (onContactEvent) onContactEvent(e);
   };
-  std::set<std::pair<int, int>> present;
-  for (const Constraint& c : constraints_) {
-    const std::pair<int, int> key(std::min(c.a->id, c.b->id), std::max(c.a->id, c.b->id));
-    present.insert(key);
+  // A compound pair has one constraint per touching pair of parts; judge the bodies as a whole.
+  struct PairState {
     double deepest = -std::numeric_limits<double>::max();
     double normalImpulse = 0.0, tangentImpulse = 0.0, speed = 0.0;
-    Vec2 point{0, 0};
+    Vec2 pointSum{0, 0};
+    int pointCount = 0;
+    Vec2 normal{0, 0};
+    int points = 0;
+  };
+  std::map<std::pair<int, int>, PairState> pairs;
+  for (const Constraint& c : constraints_) {
+    const std::pair<int, int> key(std::min(c.a->id, c.b->id), std::max(c.a->id, c.b->id));
+    PairState& st = pairs[key];
     for (int i = 0; i < c.count; ++i) {
       const ContactPoint& p = c.points[i];
-      deepest = std::max(deepest, -p.gap);
-      normalImpulse += p.normalImpulse;
-      tangentImpulse += std::fabs(p.tangentImpulse);
-      speed = std::max(speed, p.approachSpeed);
-      point += p.worldPoint;
+      st.deepest = std::max(st.deepest, -p.gap);
+      st.normalImpulse += p.normalImpulse;
+      st.tangentImpulse += std::fabs(p.tangentImpulse);
+      st.speed = std::max(st.speed, p.approachSpeed);
+      st.pointSum += p.worldPoint;
+      ++st.pointCount;
     }
-    point = point / static_cast<double>(std::max(1, c.count));
+    st.normal = c.normal;
+    st.points += c.count;
+  }
+  std::set<std::pair<int, int>> present;
+  for (const auto& entry : pairs) {
+    const std::pair<int, int>& key = entry.first;
+    const PairState& st = entry.second;
+    present.insert(key);
+    const Vec2 point = st.pointSum / static_cast<double>(std::max(1, st.pointCount));
 
     ContactReport& r = reportAccum_[key];
     r.a = key.first;
     r.b = key.second;
     r.point = point;
-    r.normal = c.normal;
-    r.normalImpulse += normalImpulse;
-    r.tangentImpulse += tangentImpulse;
-    r.points = c.count;
+    r.normal = st.normal;
+    r.normalImpulse += st.normalImpulse;
+    r.tangentImpulse += st.tangentImpulse;
+    r.points = st.points;
 
     const bool was = touching_.count(key) != 0;
-    const bool pushing = normalImpulse > 1e-9 || deepest > 0.0;
+    const bool pushing = st.normalImpulse > 1e-9 || st.deepest > 0.0;
     if (!was && pushing) {
       touching_.insert(key);
-      emit(ContactEvent::Kind::Begin, key, point, c.normal, speed, normalImpulse);
-    } else if (was && !pushing && deepest <= -0.25 * kContactMargin) {
+      emit(ContactEvent::Kind::Begin, key, point, st.normal, st.speed, st.normalImpulse);
+    } else if (was && !pushing && st.deepest <= -0.25 * kContactMargin) {
       touching_.erase(key);
-      emit(ContactEvent::Kind::End, key, point, c.normal, 0.0, 0.0);
+      emit(ContactEvent::Kind::End, key, point, st.normal, 0.0, 0.0);
     } else if (was && settings.reportContactStay) {
-      emit(ContactEvent::Kind::Stay, key, point, c.normal, 0.0, normalImpulse);
+      emit(ContactEvent::Kind::Stay, key, point, st.normal, 0.0, st.normalImpulse);
     }
   }
   for (auto it = touching_.begin(); it != touching_.end();) {
