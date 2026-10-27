@@ -20,6 +20,7 @@ struct ContactPoint {
   bool bouncing = false;  // this point is an impact that returns speed through restitution
   double restTarget = 0.0;      // target velocity ignoring restitution: push-out, or closing a speculative gap
   double gravityShift = 0.0;    // add to the normal velocity to get its value at the moment of impact
+  double approachSpeed = 0.0;   // closing speed along the normal at the moment of contact, before the solver acts
   double massScale = 1.0;       // soft contacts: fraction of the rigid impulse applied each pass
   double impulseScale = 0.0;    // soft contacts: how strongly the accumulated impulse is relaxed each pass
 };
