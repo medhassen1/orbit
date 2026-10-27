@@ -79,7 +79,7 @@ namespace {
 const char* const kBodyKeys[] = {"pos",     "angle",    "vel",      "omega",  "density", "friction", "restitution",
                                  "static",  "damping", "spin_damping", "name",     "radius",   "size",   "points",  "repeat",
                                  "sensor",  "category", "mask",    "group",   "nosleep", "bullet", "kinematic", "fixedrotation",
-                                 "gravityscale", "swing", "period", "phase", "round", "length"};
+                                 "gravityscale", "swing", "period", "phase", "round", "length", "walk", "walkaccel"};
 
 void rejectUnknownKeys(int line, const Options& opts) {
   for (const auto& kv : opts.items) {
@@ -159,6 +159,14 @@ void addBodiesWith(int line, Scene& scene, std::map<std::string, int>& names, co
   if (def.kinematic && def.bullet) throw SceneError(line, "a kinematic body cannot be a bullet");
   def.fixedRotation = opts.has("fixedrotation");
   if (opts.has("gravityscale")) def.gravityScale = parseNumber(line, opts.get("gravityscale"), "gravityscale");
+  if (opts.has("walk") || opts.has("walkaccel")) {
+    if (!opts.has("walk")) throw SceneError(line, "walkaccel= needs walk=speed");
+    def.walks = true;
+    def.walkSpeed = parseNumber(line, opts.get("walk"), "walk");
+    if (opts.has("walkaccel")) def.walkAccel = parseNumber(line, opts.get("walkaccel"), "walkaccel");
+    if (!(def.walkAccel > 0.0)) throw SceneError(line, "walkaccel must be positive");
+    if (def.isStatic || def.kinematic) throw SceneError(line, "only a dynamic body can walk");
+  }
   const bool swings = opts.has("swing");
   if ((swings || opts.has("period") || opts.has("phase")) && !def.kinematic) {
     throw SceneError(line, "swing=, period= and phase= drive a kinematic body; add the 'kinematic' flag");
