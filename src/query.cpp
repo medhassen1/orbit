@@ -98,9 +98,18 @@ bool rayCastShape(const Shape& shape, const Transform& xf, Vec2 from, Vec2 to, d
 }
 
 bool rayCastBody(const Body& body, Vec2 from, Vec2 to, double maxFraction, RayHit& hit) {
-  if (!rayCastShape(body.shape, body.transform(), from, to, maxFraction, hit)) return false;
-  hit.body = body.id;
-  return true;
+  bool found = false;
+  double limit = maxFraction;
+  for (int i = 0; i < body.fixtureCount(); ++i) {
+    RayHit h;
+    if (!rayCastShape(body.fixtureShape(i), body.fixtureTransform(i), from, to, limit, h)) continue;
+    // Nearest part wins; a ray that starts inside any part hits at fraction 0.
+    if (!found || h.fraction < hit.fraction) hit = h;
+    found = true;
+    limit = hit.fraction;
+  }
+  if (found) hit.body = body.id;
+  return found;
 }
 
 namespace {
@@ -163,13 +172,15 @@ std::vector<int> World::queryCircle(Vec2 center, double radius, const QueryFilte
   Body probe = Body::create(Shape::circle(radius), def);
   probe.id = -1;
   const AABB box = probe.aabb();
+  std::vector<Manifold> found;
   for (const Body& b : bodies_) {
     if (!visible(b, filter) || !b.aabb().overlaps(box)) continue;
-    Manifold m;
-    if (!collide(probe, b, m)) continue;
+    collideBodies(probe, b, found);
     // Contacts include a speculative margin; a query wants true overlap only.
     bool overlapping = false;
-    for (int i = 0; i < m.count; ++i) overlapping = overlapping || m.contacts[i].penetration > 0.0;
+    for (const Manifold& m : found) {
+      for (int i = 0; i < m.count; ++i) overlapping = overlapping || m.contacts[i].penetration > 0.0;
+    }
     if (overlapping) out.push_back(b.id);
   }
   return out;
