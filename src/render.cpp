@@ -174,6 +174,17 @@ std::string renderSvg(const World& world, const AABB& view, const RenderOptions&
     for (const Joint& j : world.joints()) drawJoint(out, proj, world, j);
   }
 
+  for (const auto& ray : options.rays) {
+    RayHit hit;
+    if (world.rayCastClosest(ray.first, ray.second, hit)) {
+      line(out, proj, ray.first, hit.point, "#22d3ee", 1.5);
+      line(out, proj, hit.point, hit.point + hit.normal * 0.3, "#22d3ee", 1.5);
+      out << "<circle cx=\"" << fmt(proj.x(hit.point.x)) << "\" cy=\"" << fmt(proj.y(hit.point.y)) << "\" r=\"3.5\" fill=\"#22d3ee\"/>\n";
+    } else {
+      line(out, proj, ray.first, ray.second, "#22d3ee", 1.0, "5 4");
+    }
+  }
+
   if (options.showContacts) {
     for (const Manifold& m : world.manifolds()) {
       for (int i = 0; i < m.count; ++i) {
