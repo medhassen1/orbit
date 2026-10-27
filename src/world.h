@@ -109,6 +109,16 @@ class World {
   void wake(int id);
   void sleep(int id);  // puts the body and everything it is connected to to sleep now
 
+  // Pushes on bodies. Unlike the Body methods these wake a sleeping body first, and
+  // they ignore static and kinematic bodies (which have infinite mass).
+  void applyForce(int id, Vec2 force);
+  void applyForceAt(int id, Vec2 force, Vec2 worldPoint);
+  void applyTorque(int id, double torque);
+  void applyImpulse(int id, Vec2 impulse);                       // at the centre of mass
+  void applyImpulseAt(int id, Vec2 impulse, Vec2 worldPoint);
+  void applyAngularImpulse(int id, double impulse);
+  void setVelocity(int id, Vec2 velocity, double angularVelocity);
+
   // Advances the simulation by settings.dt, as `settings.substeps` smaller steps.
   void step();
 
@@ -144,6 +154,7 @@ class World {
   int nextSleepGroup_ = 0;
   StepStats stats_;
   long stepCount_ = 0;
+  double simTime_ = 0.0;  // advanced by every (sub)step; drives kinematic motion
 
   std::map<std::pair<int, int>, CachedManifold> cache_;  // ordered map keeps runs deterministic
 
