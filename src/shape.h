@@ -13,18 +13,31 @@ enum class ShapeType { Circle, Polygon };
 constexpr int kMaxPolygonVertices = 64;
 
 // Collision geometry in the body's local frame. Polygon vertices are stored
-// counter-clockwise and centred on the polygon's centroid, so the body origin
-// is always the centre of mass.
+// counter-clockwise and centred on the shape's centre of mass, so the body
+// origin is always the centre of mass.
+//
+// A polygon may have a radius: the shape is then the polygon grown outward by that
+// distance, which rounds every corner. A "capsule" is a two-vertex polygon (a
+// segment) with a radius.
 class Shape {
  public:
   static Shape circle(double radius);
   static Shape box(double width, double height);
-  // Builds the convex hull of the points. Throws std::invalid_argument when
-  // fewer than three non-collinear points remain or there are too many.
-  static Shape polygon(const std::vector<Vec2>& points);
+  // Builds the convex hull of the points, grown outward by `radius` (0 keeps sharp
+  // corners). Throws std::invalid_argument when fewer than three non-collinear
+  // points remain, there are too many, or the radius is negative.
+  static Shape polygon(const std::vector<Vec2>& points, double radius = 0.0);
+  // A box whose outer size is width x height and whose corners are rounded by
+  // `radius`, which may be at most half the shorter side.
+  static Shape roundedBox(double width, double height, double radius);
+  // A segment of the given length along the local x axis, grown by `radius`: a
+  // stadium, `length + 2 radius` long and `2 radius` thick.
+  static Shape capsule(double length, double radius);
 
   ShapeType type() const { return type_; }
+  // Circle radius, or the rounding radius of a polygon (0 for sharp corners).
   double radius() const { return radius_; }
+  bool isRounded() const { return type_ == ShapeType::Polygon && radius_ > 0.0; }
   const std::vector<Vec2>& vertices() const { return vertices_; }
   const std::vector<Vec2>& normals() const { return normals_; }
   int vertexCount() const { return static_cast<int>(vertices_.size()); }
@@ -63,7 +76,8 @@ class Shape {
   double boundingRadius_ = 0.0;
   double coreRadius_ = 0.0;
 
-  void finishPolygon();
+  void finishPolygon(double radius);
+  void addSkin(double coreArea, double coreInertia);
 };
 
 }  // namespace orbit
