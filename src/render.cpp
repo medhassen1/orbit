@@ -15,6 +15,7 @@ std::string fmt(double v) {
 }
 
 std::string colorFor(const Body& b) {
+  if (b.kinematic) return "#a78bfa";
   if (!b.isDynamic()) return "#6b7280";
   // Golden-angle hue steps keep neighbouring ids visually distinct. Sleeping
   // bodies keep their hue but fade to grey so a settled pile reads at a glance.
@@ -155,7 +156,7 @@ std::string renderSvg(const World& world, const AABB& view, const RenderOptions&
       out << "<polygon points=\"";
       const Transform xf = b.transform();
       bool first = true;
-      for (const Vec2& v : b.shape.vertices()) {
+      for (const Vec2& v : b.shape.outline()) {
         const Vec2 p = xf.apply(v);
         if (!first) out << ' ';
         out << fmt(proj.x(p.x)) << ',' << fmt(proj.y(p.y));
