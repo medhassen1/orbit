@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "aabb.h"
 #include "filter.h"
@@ -50,10 +51,36 @@ struct KinematicDrive {
   double angleAt(double t) const { return angle0 + angularSpeed * t; }
 };
 
+// One part of a compound body, as the user describes it. The shape is placed
+// the way it was drawn: `offset` and `angle` give where its drawn origin sits in
+// the frame the compound is defined in.
+struct FixtureDef {
+  Shape shape = Shape::circle(1.0);
+  Vec2 offset{0, 0};
+  double angle = 0.0;
+  double density = 1.0;
+  double friction = 0.4;
+  double restitution = 0.2;
+};
+
+// A part of a compound body, placed relative to the body's centre of mass.
+struct Fixture {
+  Shape shape = Shape::circle(1.0);
+  Vec2 localPos{0, 0};   // centre of this part's shape, in the body frame
+  double localAngle = 0.0;
+  Rot localRot;
+  double density = 1.0;
+  double friction = 0.4;
+  double restitution = 0.2;
+};
+
 struct Body {
   int id = -1;
   std::string name;
+  // The collision shape of an ordinary body. A compound body (see `fixtures`) keeps
+  // a circle around all its parts here; collision and drawing use the parts.
   Shape shape = Shape::circle(1.0);
+  std::vector<Fixture> fixtures;  // empty for ordinary bodies
 
   Vec2 position{0, 0};
   double angle = 0.0;
@@ -96,9 +123,26 @@ struct Body {
   int sleepGroup = -1;     // bodies that fell asleep together share a group id
 
   static Body create(const Shape& shape, const BodyDef& def);
+  // A body made of several shapes rigidly joined. Mass, centre of mass and inertia
+  // follow from the parts' densities; the body origin is the centre of mass.
+  // Throws std::invalid_argument for an empty list.
+  static Body createCompound(const std::vector<FixtureDef>& parts, const BodyDef& def);
+
+  bool isCompound() const { return !fixtures.empty(); }
+  int fixtureCount() const { return fixtures.empty() ? 1 : static_cast<int>(fixtures.size()); }
+  // Shape, placement and material of part `i` (an ordinary body has just part 0).
+  const Shape& fixtureShape(int i) const { return fixtures.empty() ? shape : fixtures[static_cast<std::size_t>(i)].shape; }
+  Transform fixtureTransform(int i) const;
+  double fixtureFriction(int i) const { return fixtures.empty() ? friction : fixtures[static_cast<std::size_t>(i)].friction; }
+  double fixtureRestitution(int i) const { return fixtures.empty() ? restitution : fixtures[static_cast<std::size_t>(i)].restitution; }
+  // Radius of the smallest circle about the origin containing every part.
+  double boundingRadius() const;
+  // Radius of the largest circle about the origin that fits inside the thinnest part
+  // (a body moving further than this in one step can skip over thin obstacles).
+  double coreRadius() const;
 
   Transform transform() const;
-  AABB aabb() const { return shape.computeAABB(transform()); }
+  AABB aabb() const;
   void setAngle(double a);
 
   bool isDynamic() const { return invMass > 0.0; }
