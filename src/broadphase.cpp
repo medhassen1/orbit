@@ -9,7 +9,8 @@ namespace orbit {
 namespace {
 
 // A body takes part in the simulation only while it is dynamic and awake.
-bool isActive(const Body& b) { return b.isDynamic() && b.awake; }
+// (A kinematic body that is moving counts: it must wake whatever it runs into.)
+bool isActive(const Body& b) { return (b.isDynamic() && b.awake) || b.isMovingKinematic(); }
 
 bool skipPair(const Body& a, const Body& b) {
   if (!shouldCollide(a.filter, b.filter)) return true;
@@ -21,6 +22,7 @@ bool skipPair(const Body& a, const Body& b) {
     const Body& sensor = a.sensor ? a : b;
     return !other.isDynamic() && !sensor.isDynamic();
   }
+  if (!a.isDynamic() && !b.isDynamic()) return true;  // static and kinematic bodies never collide with each other
   return !isActive(a) && !isActive(b);
 }
 
