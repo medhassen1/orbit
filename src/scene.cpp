@@ -10,6 +10,8 @@
 #include <sstream>
 #include <vector>
 
+#include "softbody.h"
+
 namespace orbit {
 
 namespace {
@@ -218,6 +220,112 @@ void addBodies(int line, Scene& scene, std::map<std::string, int>& names, const 
   rejectUnknownKeys(line, opts);
   const Shape shape = buildShape(line, kind, opts);
   addBodiesWith(line, scene, names, opts, [&](const BodyDef& d) { return scene.world.addBody(shape, d); });
+}
+
+// ---- soft bodies ---------------------------------------------------------
+
+void requireKeys(int line, const Options& opts, std::initializer_list<const char*> allowed, const char* what) {
+  for (const auto& kv : opts.items) {
+    bool known = false;
+    for (const char* k : allowed) known = known || kv.first == k;
+    if (!known) throw SceneError(line, std::string("unknown ") + what + " option '" + kv.first + "'");
+  }
+}
+
+void registerParticles(int line, const SoftBody& sb, const World& world, std::map<std::string, int>& names) {
+  for (int id : sb.particles) {
+    const std::string& n = world.body(id).name;
+    if (n.empty()) continue;
+    if (names.count(n) != 0) throw SceneError(line, "body name '" + n + "' is already used");
+    names[n] = id;
+  }
+}
+
+double numberOr(int line, const Options& opts, const char* key, double fallback) {
+  return opts.has(key) ? parseNumber(line, opts.get(key), key) : fallback;
+}
+
+void addBlob(int line, Scene& scene, std::map<std::string, int>& names, const Options& opts) {
+  requireKeys(line, opts, {"center", "radius", "segments", "particle", "density", "friction", "restitution", "frequency", "damping", "inflation", "nobraces", "name"}, "blob");
+  BlobDef def;
+  if (opts.has("center")) def.center = parseVec(line, opts.get("center"), "center");
+  def.radius = numberOr(line, opts, "radius", def.radius);
+  def.segments = opts.has("segments") ? parseCount(line, opts.get("segments"), "segments") : def.segments;
+  def.particleRadius = numberOr(line, opts, "particle", def.particleRadius);
+  def.density = numberOr(line, opts, "density", def.density);
+  def.friction = numberOr(line, opts, "friction", def.friction);
+  def.restitution = numberOr(line, opts, "restitution", def.restitution);
+  def.frequency = numberOr(line, opts, "frequency", def.frequency);
+  def.damping = numberOr(line, opts, "damping", def.damping);
+  def.inflation = numberOr(line, opts, "inflation", def.inflation);
+  def.braces = !opts.has("nobraces");
+  const std::string name = opts.get("name");
+  def.name = name.c_str();
+  try {
+    registerParticles(line, makeBlob(scene.world, def), scene.world, names);
+  } catch (const std::invalid_argument& e) {
+    throw SceneError(line, e.what());
+  }
+}
+
+void addRope(int line, Scene& scene, std::map<std::string, int>& names, const Options& opts) {
+  requireKeys(line, opts, {"from", "to", "segments", "radius", "density", "friction", "frequency", "damping", "pin", "name"}, "rope");
+  if (!opts.has("from") || !opts.has("to")) throw SceneError(line, "rope needs from=x,y and to=x,y");
+  RopeDef def;
+  def.from = parseVec(line, opts.get("from"), "from");
+  def.to = parseVec(line, opts.get("to"), "to");
+  def.segments = opts.has("segments") ? parseCount(line, opts.get("segments"), "segments") : def.segments;
+  def.particleRadius = numberOr(line, opts, "radius", def.particleRadius);
+  def.density = numberOr(line, opts, "density", def.density);
+  def.friction = numberOr(line, opts, "friction", def.friction);
+  def.frequency = numberOr(line, opts, "frequency", def.frequency);
+  def.damping = numberOr(line, opts, "damping", def.damping);
+  const std::string pin = opts.get("pin");
+  if (pin == "from" || pin == "both") def.pinFrom = true;
+  if (pin == "to" || pin == "both") def.pinTo = true;
+  if (!pin.empty() && pin != "from" && pin != "to" && pin != "both" && pin != "none") {
+    throw SceneError(line, "pin= expects from, to, both or none");
+  }
+  const std::string name = opts.get("name");
+  def.name = name.c_str();
+  try {
+    registerParticles(line, makeRope(scene.world, def), scene.world, names);
+  } catch (const std::invalid_argument& e) {
+    throw SceneError(line, e.what());
+  }
+}
+
+void addCloth(int line, Scene& scene, std::map<std::string, int>& names, const Options& opts) {
+  requireKeys(line, opts, {"origin", "size", "grid", "radius", "density", "friction", "frequency", "damping", "pin", "noshear", "nobend", "name"}, "cloth");
+  if (!opts.has("origin") || !opts.has("size") || !opts.has("grid")) throw SceneError(line, "cloth needs origin=x,y size=w,h and grid=columns,rows");
+  ClothDef def;
+  def.origin = parseVec(line, opts.get("origin"), "origin");
+  const Vec2 size = parseVec(line, opts.get("size"), "size");
+  def.width = size.x;
+  def.height = size.y;
+  const std::vector<std::string> grid = split(opts.get("grid"), ',');
+  if (grid.size() != 2) throw SceneError(line, "grid expects columns,rows");
+  def.columns = parseCount(line, grid[0], "grid columns");
+  def.rows = parseCount(line, grid[1], "grid rows");
+  def.particleRadius = numberOr(line, opts, "radius", def.particleRadius);
+  def.density = numberOr(line, opts, "density", def.density);
+  def.friction = numberOr(line, opts, "friction", def.friction);
+  def.frequency = numberOr(line, opts, "frequency", def.frequency);
+  def.damping = numberOr(line, opts, "damping", def.damping);
+  def.shear = !opts.has("noshear");
+  def.bend = !opts.has("nobend");
+  const std::string pin = opts.has("pin") ? opts.get("pin") : "top";
+  if (pin == "top") def.pinTop = true;
+  else if (pin == "corners") def.pinTopCorners = true;
+  else if (pin == "none") def.pinTop = false;
+  else throw SceneError(line, "pin= expects top, corners or none");
+  const std::string name = opts.get("name");
+  def.name = name.c_str();
+  try {
+    registerParticles(line, makeCloth(scene.world, def), scene.world, names);
+  } catch (const std::invalid_argument& e) {
+    throw SceneError(line, e.what());
+  }
 }
 
 // ---- compound bodies ----------------------------------------------------
@@ -525,6 +633,12 @@ Scene parseScene(std::istream& in) {
       expectArgs(line, tok, 1, "sleeping on|off");
       if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "sleeping expects on or off");
       s.allowSleeping = tok[1] == "on";
+    } else if (cmd == "blob") {
+      addBlob(line, scene, names, optionsFrom(tok, 1));
+    } else if (cmd == "rope") {
+      addRope(line, scene, names, optionsFrom(tok, 1));
+    } else if (cmd == "cloth") {
+      addCloth(line, scene, names, optionsFrom(tok, 1));
     } else if (cmd == "circle" || cmd == "box" || cmd == "polygon" || cmd == "capsule") {
       addBodies(line, scene, names, cmd, optionsFrom(tok, 1));
     } else {
