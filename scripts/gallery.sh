@@ -23,6 +23,14 @@ SHOTS=(
   "cradle_tight:40:760"
   "bullet:2:760:--motion"
   "whip:70:720"
+  "capsules:260:560"
+  "jelly:200:720"
+  "curtain:130:560"
+  "hammock:200:560"
+  "elevator:220:720"
+  "compound:300:560"
+  "character:230:900"
+  "laser:90:760"
 )
 for shot in "${SHOTS[@]}"; do
   IFS=: read -r scene step width flags <<<"$shot"
