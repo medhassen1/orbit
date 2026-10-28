@@ -1,4 +1,4 @@
-.PHONY: all build test asan measure claims clean run
+.PHONY: all build test asan measure claims bench examples install-check clean run
 
 all: build
 
@@ -16,6 +16,15 @@ asan:
 
 claims: build
 	./build/orbit_measure check --scenes scenes
+
+bench: build
+	./build/orbit_bench all
+
+examples: build
+	for e in build/example_*; do echo "== $$e"; $$e || exit 1; done
+
+install-check: build
+	scripts/check_install.sh build
 
 measure: build
 	./build/orbit_measure all --scenes scenes

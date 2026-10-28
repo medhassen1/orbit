@@ -65,6 +65,9 @@ add_executable(orbit_tests ${ORBIT_TEST_SOURCES})
 target_link_libraries(orbit_tests PRIVATE orbit_core)
 target_compile_definitions(orbit_tests PRIVATE ORBIT_SCENES_DIR="${CMAKE_SOURCE_DIR}/scenes")
 add_test(NAME orbit_tests COMMAND orbit_tests)
+if(TARGET orbit_bench)
+  add_test(NAME orbit_bench_quick COMMAND orbit_bench all --quick)  # every benchmark must at least run
+endif()
 
 # ---- install: `cmake --install build --prefix DIR` ----------------------------------------
 # Consumers then use find_package(orbit CONFIG REQUIRED) and link orbit::orbit, and include
