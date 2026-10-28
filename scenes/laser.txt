@@ -1,0 +1,19 @@
+# Ray casts. Two scanning rays are drawn on every frame, stopping at the first body they meet,
+# while balls roll through them. Run with --ray to cast more rays at the end of the run and
+# print what they hit.
+title Laser
+gravity 0 -9.81
+view -8 -1 8 8
+
+box pos=0,-0.5 size=18,1 static friction=0.5 name=floor
+box pos=-8.5,3.5 size=1,9 static name=wall_l
+box pos=8.5,3.5 size=1,9 static name=wall_r
+box pos=0,1.2 size=2.4,0.4 static name=bar
+polygon points=-0.7,0;0.7,0;0,1.2 radius=0.1 pos=5.0,0 static name=spike
+circle radius=0.35 pos=-6.5,0.35 vel=5,0 restitution=0.5 name=roller1
+circle radius=0.3 pos=-5.0,3.0 vel=3,0 restitution=0.6 name=roller2
+capsule length=0.8 radius=0.2 pos=-3.0,5 angle=30 name=pill
+
+ray -7.5 2.5 7.5 2.5
+ray -7.5 0.35 7.5 0.35
+ray 0 7.5 0 -0.2
