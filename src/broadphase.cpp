@@ -43,17 +43,49 @@ std::vector<BodyPair> findPairsBruteForce(const std::vector<Body>& bodies) {
 }
 
 std::vector<BodyPair> findPairs(const std::vector<Body>& bodies) {
+  BroadphaseScratch scratch;
+  return findPairs(bodies, scratch);
+}
+
+std::vector<BodyPair> findPairs(const std::vector<Body>& bodies, BroadphaseScratch& scratch) {
   const std::size_t n = bodies.size();
-  std::vector<AABB> boxes;
+  std::vector<AABB>& boxes = scratch.boxes;
+  boxes.clear();
   boxes.reserve(n);
   for (const Body& b : bodies) boxes.push_back(b.aabb().expanded(kContactMargin * 0.5));
 
-  std::vector<std::size_t> order(n);
-  for (std::size_t i = 0; i < n; ++i) order[i] = i;
-  std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+  // Sort by the box's left edge, ties by index, which is a strict total order: any correct
+  // sort gives the same sequence, so reusing last call's order cannot change the result.
+  std::vector<std::size_t>& order = scratch.order;
+  auto before = [&](std::size_t a, std::size_t b) {
     if (boxes[a].lo.x != boxes[b].lo.x) return boxes[a].lo.x < boxes[b].lo.x;
     return a < b;
-  });
+  };
+  bool sorted = false;
+  if (order.size() == n) {
+    // Nearly sorted already: insertion sort, giving up if the order turns out to be badly scrambled.
+    std::size_t moves = 0;
+    const std::size_t budget = 8 * n + 64;
+    sorted = true;
+    for (std::size_t i = 1; i < n && sorted; ++i) {
+      const std::size_t v = order[i];
+      std::size_t j = i;
+      while (j > 0 && before(v, order[j - 1])) {
+        order[j] = order[j - 1];
+        --j;
+        if (++moves > budget) {
+          sorted = false;
+          break;
+        }
+      }
+      if (sorted) order[j] = v;
+    }
+  }
+  if (!sorted) {
+    order.resize(n);
+    for (std::size_t i = 0; i < n; ++i) order[i] = i;
+    std::sort(order.begin(), order.end(), before);
+  }
 
   std::vector<BodyPair> pairs;
   for (std::size_t i = 0; i < n; ++i) {
@@ -61,8 +93,8 @@ std::vector<BodyPair> findPairs(const std::vector<Body>& bodies) {
     for (std::size_t j = i + 1; j < n; ++j) {
       const std::size_t b = order[j];
       if (boxes[b].lo.x > boxes[a].hi.x) break;
-      if (skipPair(bodies[a], bodies[b])) continue;
       if (boxes[a].lo.y > boxes[b].hi.y || boxes[b].lo.y > boxes[a].hi.y) continue;
+      if (skipPair(bodies[a], bodies[b])) continue;
       pairs.emplace_back(static_cast<int>(std::min(a, b)), static_cast<int>(std::max(a, b)));
     }
   }
