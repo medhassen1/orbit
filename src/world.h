@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "body.h"
+#include "broadphase.h"
 #include "collision.h"
 #include "contact_constraint.h"
 #include "joint.h"
@@ -238,9 +239,11 @@ class World {
  private:
   std::vector<Body> bodies_;
   std::vector<Joint> joints_;
+  BroadphaseScratch broadphase_;  // reused between steps
   std::vector<PressureBody> pressureBodies_;
   std::set<std::pair<int, int>> jointPairs_;  // bodies joined without collideConnected
   std::vector<Manifold> manifolds_;
+  std::vector<Constraint> constraintScratch_;  // spare capacity for ordering the rows without allocating
   std::vector<Constraint> constraints_;  // this step's prepared contact rows; only valid inside step()
   std::set<std::pair<int, int>> sensorOverlaps_;  // (sensor, other) pairs overlapping now
   std::vector<SensorEvent> events_;
@@ -256,7 +259,8 @@ class World {
   long stepCount_ = 0;
   double simTime_ = 0.0;  // advanced by every (sub)step; drives kinematic motion
 
-  std::map<ManifoldKey, CachedManifold> cache_;  // ordered map keeps runs deterministic
+  // Last step's impulses, sorted by key so a lookup is a binary search over contiguous memory.
+  std::vector<std::pair<ManifoldKey, CachedManifold>> cache_;
 
   void stepOnce();
   void applyPressure();

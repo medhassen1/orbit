@@ -233,7 +233,7 @@ void World::integrateForces() {
 
 void World::detectCollisions() {
   manifolds_.clear();
-  const std::vector<BodyPair> pairs = findPairs(bodies_);
+  const std::vector<BodyPair> pairs = findPairs(bodies_, broadphase_);
   stats_ = StepStats{};
   stats_.pairs = static_cast<int>(pairs.size());
   std::set<std::pair<int, int>> overlaps;
@@ -404,10 +404,12 @@ Vec2 relativeVelocity(const Constraint& c, const ContactPoint& p) {
   return c.b->velocity + cross(c.b->angularVelocity, p.rB) - c.a->velocity - cross(c.a->angularVelocity, p.rA);
 }
 
-void warmStartConstraint(Constraint& c, const Manifold& m, const std::map<ManifoldKey, CachedManifold>& cache,
+void warmStartConstraint(Constraint& c, const Manifold& m, const std::vector<std::pair<ManifoldKey, CachedManifold>>& cache,
                          double matchDistance, double scale) {
-  const auto it = cache.find(ManifoldKey{m.a, m.b, m.fixtureA, m.fixtureB});
-  if (it == cache.end()) return;
+  const ManifoldKey key{m.a, m.b, m.fixtureA, m.fixtureB};
+  const auto it = std::lower_bound(cache.begin(), cache.end(), key,
+                                   [](const std::pair<ManifoldKey, CachedManifold>& entry, const ManifoldKey& k) { return entry.first < k; });
+  if (it == cache.end() || it->first != key) return;
   const CachedManifold& old = it->second;
   const double matchDistSq = matchDistance * matchDistance;
   bool used[2] = {false, false};
@@ -581,6 +583,7 @@ void World::solveVelocities() {
   std::vector<Constraint>& constraints = constraints_;
   constraints.clear();
   constraints.reserve(manifolds_.size());
+
   for (const Manifold& m : manifolds_) {
     Constraint c;
     c.a = &body(m.a);
@@ -653,6 +656,8 @@ void World::solveVelocities() {
 
   // Solve the highest contacts first. Weight travels downwards through a
   // stack, so a top-down sweep converges in far fewer passes than bottom-up.
+  // (Rows must be built, and warm started, in manifold order: warm starting changes the
+  // velocities the later rows are prepared from. They are reordered only afterwards.)
   const Vec2 up = normalized(-settings.gravity);
   if (up != Vec2(0, 0)) {
     std::vector<std::pair<double, std::size_t>> order;
@@ -663,7 +668,9 @@ void World::solveVelocities() {
       order.emplace_back(-height, i);  // ascending on -height = descending height
     }
     std::sort(order.begin(), order.end());
-    std::vector<Constraint> sorted;
+    // Fill a vector kept from the last step instead of allocating a fresh one: the rows are large.
+    std::vector<Constraint>& sorted = constraintScratch_;
+    sorted.clear();
     sorted.reserve(constraints.size());
     for (const auto& o : order) sorted.push_back(constraints[o.second]);
     constraints.swap(sorted);
@@ -723,6 +730,16 @@ AABB sweptBounds(const Body& b, const Sweep& s) {
 // every body, other fast bodies only against static ones.
 void World::findTimesOfImpact(std::vector<double>& fraction) {
   const double dt = settings.dt;
+  // The path box of every body, built the first time a fast body needs them and then shared: building
+  // them per fast body made a world full of falling bodies quadratic with a large constant.
+  std::vector<AABB> pathBoxes;
+  auto pathBox = [&](const Body& b) -> const AABB& {
+    if (pathBoxes.empty()) {
+      pathBoxes.reserve(bodies_.size());
+      for (const Body& other : bodies_) pathBoxes.push_back(sweptBounds(other, sweepOf(other, dt)));
+    }
+    return pathBoxes[static_cast<std::size_t>(b.id)];
+  };
   for (Body& a : bodies_) {
     if (!a.isDynamic() || !a.awake || a.sensor) continue;
     if (a.isCompound()) continue;  // a compound is not swept: its parts do not share one rotation centre
@@ -730,15 +747,15 @@ void World::findTimesOfImpact(std::vector<double>& fraction) {
     const double travel = length(sa.velocity) * dt + std::fabs(sa.angularVelocity) * dt * a.boundingRadius();
     if (!a.bullet && travel <= settings.ccdThreshold * a.coreRadius()) continue;
     ++stats_.ccdBodies;
-    const AABB path = sweptBounds(a, sa);
+    const AABB path = pathBox(a);
     double earliest = 1.0;
     for (const Body& b : bodies_) {
       if (b.id == a.id || b.sensor) continue;
       if (!a.bullet && b.isDynamic()) continue;
+      if (!path.overlaps(pathBox(b))) continue;
       if (!shouldCollide(a.filter, b.filter)) continue;
       if (jointPairs_.count(std::make_pair(std::min(a.id, b.id), std::max(a.id, b.id))) != 0) continue;
       const Sweep sb = sweepOf(b, dt);
-      if (!path.overlaps(sweptBounds(b, sb))) continue;
       if (b.isCompound()) {
         // Only a compound at rest can be swept against, part by part.
         if (sb.velocity != Vec2(0, 0) || sb.angularVelocity != 0.0) continue;
@@ -825,6 +842,7 @@ void World::storeContactCache() {
     }
   }
   cache_.clear();
+  cache_.reserve(constraints.size());
   for (const Constraint& c : constraints) {
     const bool impact = (c.a->isDynamic() && disturbed[static_cast<std::size_t>(c.a->id)] != 0) ||
                         (c.b->isDynamic() && disturbed[static_cast<std::size_t>(c.b->id)] != 0);
@@ -834,8 +852,10 @@ void World::storeContactCache() {
       cm.points[i] = {c.points[i].worldPoint, c.points[i].id, impact ? 0.0 : c.points[i].normalImpulse,
                       impact ? 0.0 : c.points[i].tangentImpulse};
     }
-    cache_[ManifoldKey{c.a->id, c.b->id, c.fixtureA, c.fixtureB}] = cm;
+    cache_.emplace_back(ManifoldKey{c.a->id, c.b->id, c.fixtureA, c.fixtureB}, cm);
   }
+  std::sort(cache_.begin(), cache_.end(),
+            [](const std::pair<ManifoldKey, CachedManifold>& x, const std::pair<ManifoldKey, CachedManifold>& y) { return x.first < y.first; });
 }
 
 void World::integratePositions(const std::vector<double>& fraction) {
