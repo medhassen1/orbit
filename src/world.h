@@ -48,6 +48,7 @@ struct WorldSettings {
   double sleepLinearTolerance = 0.05;   // m/s below which a body counts as resting
   double sleepAngularTolerance = 0.05;  // rad/s
   double timeToSleep = 0.5;             // seconds an island must rest before it sleeps
+  bool profile = false;                 // time each phase of the step (see World::timings); a little overhead, off by default
   bool recordContactEvents = false;     // log when solid bodies start and stop touching, and report contact impulses
   bool reportContactStay = false;       // with the above: also report every step a pair stays in contact
 };
@@ -122,6 +123,24 @@ struct StepStats {
   int ccdHits = 0;   // swept bodies stopped short of an obstacle
   int solverIterations = 0;     // contact passes the velocity solver ran in the last (sub)step
   double solverResidual = 0.0;  // largest contact impulse change in its final pass; near zero means it converged
+};
+
+// Wall-clock time spent in each phase of the last World::step(), in milliseconds, summed over
+// substeps. Measured only when WorldSettings::profile is set.
+struct StepTimings {
+  double pressure = 0.0;   // soft body pressure forces
+  double forces = 0.0;     // drives, walkers, gravity and applied forces
+  double collide = 0.0;    // broadphase and narrowphase
+  double solve = 0.0;      // contact preparation, warm starting and the velocity solver
+  double sweep = 0.0;      // continuous collision detection
+  double integrate = 0.0;  // moving the bodies
+  double relax = 0.0;      // relaxation passes
+  double events = 0.0;     // contact event bookkeeping
+  double cache = 0.0;      // storing impulses for warm starting
+  double joints = 0.0;     // joint position correction
+  double sleeping = 0.0;   // islands and sleep timers
+
+  double total() const { return pressure + forces + collide + solve + sweep + integrate + relax + events + cache + joints + sleeping; }
 };
 
 class World {
@@ -202,6 +221,7 @@ class World {
 
   const std::vector<Manifold>& manifolds() const { return manifolds_; }
   const StepStats& stats() const { return stats_; }
+  const StepTimings& timings() const { return timings_; }
   long stepCount() const { return stepCount_; }
   double time() const { return static_cast<double>(stepCount_) * settings.dt; }
 
@@ -231,6 +251,7 @@ class World {
   std::map<std::pair<int, int>, ContactReport> reportAccum_;  // this step's impulses, summed over substeps
   int nextSleepGroup_ = 0;
   StepStats stats_;
+  StepTimings timings_;
   long stepCount_ = 0;
   double simTime_ = 0.0;  // advanced by every (sub)step; drives kinematic motion
 
