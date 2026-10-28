@@ -18,7 +18,7 @@ programs in `examples/` use every part of this API and double as tests (`ctest`)
 
 Conventions: lengths in metres, mass in kilograms, angles in radians (the scene format uses degrees),
 y points up, bodies are addressed by integer ids (their index in `World::bodies()`), and every call is
-deterministic. Errors in arguments throw `std::invalid_argument`; nothing in `World::step` throws or allocates unboundedly.
+deterministic. Bad arguments throw `std::invalid_argument`; `World::step` does not throw on valid input.
 
 ## Maths
 
