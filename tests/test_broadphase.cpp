@@ -1,5 +1,9 @@
+#include <algorithm>
+#include <cstdint>
+
 #include "broadphase.h"
 #include "test.h"
+#include "world.h"
 
 using namespace orbit;
 
@@ -124,3 +128,45 @@ TEST(broadphase_sweep_and_brute_force_agree_with_filters_and_sleep) {
   CHECK(findPairs(bodies) == findPairsBruteForce(bodies));
 }
 
+
+TEST(findPairs_with_reused_scratch_matches_a_fresh_call_while_bodies_move_and_appear) {
+  World w;
+  std::uint64_t s = 12345;
+  auto rnd = [&] {
+    s = s * 6364136223846793005ull + 1442695040888963407ull;
+    return static_cast<double>(s >> 11) / 9007199254740992.0;
+  };
+  BroadphaseScratch scratch;
+  for (int step = 0; step < 60; ++step) {
+    if (step % 15 == 0) {  // the body count changes: the cached order must be discarded
+      for (int i = 0; i < 20; ++i) {
+        BodyDef d;
+        d.position = {rnd() * 20 - 10, rnd() * 10};
+        w.addBody(i % 2 ? Shape::box(1, 1) : Shape::circle(0.5), d);
+      }
+    }
+    for (Body& b : w.bodies()) {
+      const double jump = step % 20 == 19 ? 12.0 : 0.3;  // now and then scramble the order completely
+      b.position += Vec2((rnd() - 0.5) * jump, (rnd() - 0.5) * jump);
+    }
+    const std::vector<BodyPair> reused = findPairs(w.bodies(), scratch);
+    CHECK(reused == findPairs(w.bodies()));
+    CHECK(reused == findPairsBruteForce(w.bodies()));
+  }
+}
+
+TEST(findPairs_scratch_order_stays_a_permutation) {
+  World w;
+  for (int i = 0; i < 50; ++i) {
+    BodyDef d;
+    d.position = {static_cast<double>(50 - i), 0};
+    w.addBody(Shape::circle(0.4), d);
+  }
+  BroadphaseScratch scratch;
+  findPairs(w.bodies(), scratch);
+  for (int i = 0; i < 50; ++i) w.body(i).position.x = static_cast<double>((i * 37) % 50);  // a shuffle
+  findPairs(w.bodies(), scratch);
+  std::vector<std::size_t> sorted = scratch.order;
+  std::sort(sorted.begin(), sorted.end());
+  for (std::size_t i = 0; i < sorted.size(); ++i) CHECK(sorted[i] == i);
+}
