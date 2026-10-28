@@ -1,0 +1,13 @@
+# Soft bodies: two pressurised blobs fall and squash against the floor, and a box lands on
+# one of them. Put gravity before blob lines: the pressure is sized from the weight.
+title Jelly
+gravity 0 -9.81
+view -6 -1 6 8
+
+box pos=0,-0.5 size=14,1 static friction=0.6 name=floor
+box pos=-6.25,3.5 size=0.5,9 static name=wall_l
+box pos=6.25,3.5 size=0.5,9 static name=wall_r
+
+blob center=-2.5,3.5 radius=1.0 segments=18 inflation=1.0 frequency=4 damping=0.4 name=soft
+blob center=2.5,2.5 radius=0.9 segments=16 inflation=2.5 frequency=6 damping=0.3 name=firm
+box pos=-2.5,5.2 size=1.2,0.3 density=1 friction=0.5 name=weight
