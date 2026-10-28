@@ -1,11 +1,14 @@
 # Orbit
 
-A dependency-free 2D rigid-body physics engine in C++17. It simulates circles
-and convex polygons with friction, restitution, stacking and resting contact,
-connects them with joints (pins, rods, springs, ropes, rails, welds, motors and
-limits), puts resting piles to sleep, filters collisions and reports sensor
-overlaps, and renders the result to SVG frames, an HTML player, CSV traces or
-terminal art, all without a window system or any third-party library.
+A dependency-free 2D rigid-body physics engine in C++17. It simulates circles,
+rounded polygons, capsules and compound bodies with friction, restitution,
+stacking and resting contact, connects them with joints (pins, rods, springs,
+ropes, rails, welds, motors and limits), moves kinematic platforms and walking
+characters, simulates soft bodies (pressurised blobs, ropes and cloth), puts
+resting piles to sleep, filters collisions, answers ray casts and overlap
+queries, reports sensor and contact events, and renders the result to SVG
+frames, an HTML player, CSV traces or terminal art, all without a window
+system or any third-party library.
 
 | Pyramid | Tumble | Ramp |
 | --- | --- | --- |
@@ -27,6 +30,18 @@ terminal art, all without a window system or any third-party library.
 | --- | --- | --- |
 | ![cradle](docs/gallery/cradle_tight.svg) | ![bullet](docs/gallery/bullet.svg) | ![ballbox](docs/gallery/ballbox.svg) |
 
+| Capsules | Jelly | Curtain |
+| --- | --- | --- |
+| ![capsules](docs/gallery/capsules.svg) | ![jelly](docs/gallery/jelly.svg) | ![curtain](docs/gallery/curtain.svg) |
+
+| Hammock | Elevator | Compound bodies |
+| --- | --- | --- |
+| ![hammock](docs/gallery/hammock.svg) | ![elevator](docs/gallery/elevator.svg) | ![compound](docs/gallery/compound.svg) |
+
+| Character | Laser (ray casts) |
+| --- | --- |
+| ![character](docs/gallery/character.svg) | ![laser](docs/gallery/laser.svg) |
+
 ## Quick start
 
 ```bash
@@ -38,6 +53,9 @@ make test                                   # build with -Werror and run the uni
 ./build/orbit scenes/car.txt --steps 600 --html car.html      # a motorised car climbing a ramp
 ./build/orbit scenes/bullet.txt --steps 6 --motion --stats    # fast shots stopped by thin walls
 ./build/orbit scenes/cradle_tight.txt --steps 120 --stats     # a blow travelling down a row of balls
+./build/orbit scenes/jelly.txt --steps 600 --html jelly.html  # pressurised blobs and a weight
+./build/orbit scenes/character.txt --steps 480 --contact-events   # a walker steps over a ledge; prints impacts
+./build/orbit scenes/laser.txt --steps 200 --ray 0,7.5,0,0 --stats    # rays: drawn in frames and printed
 make measure                                # stacks, bounces, tunnelling, chains: the numbers in docs/SOLVER.md
 make claims                                 # the headline claims of docs/SOLVER.md as pass/fail checks
 ```
@@ -73,6 +91,16 @@ $ ./build/orbit scenes/pyramid.txt --steps 120 --ascii --cols 60 --rows 14
   warm starting, substeps, relaxation and soft contacts, with
   solver statistics in `--stats`. Details and measurements:
   [docs/SOLVER.md](docs/SOLVER.md).
+* Rounded polygons (a polygon `radius`), boxes with rounded corners and capsules, with
+  exact mass properties; compound bodies made of several shapes with their own materials.
+* Kinematic bodies moved by velocity or a sine path (platforms that carry what rests on
+  them), walkers that steer toward a target speed, fixed rotation and a per-body gravity scale.
+* Soft bodies built from particles and springs: pressurised blobs (ideal-gas pressure), ropes
+  and cloth. See [docs/BODIES.md](docs/BODIES.md).
+* Ray casts (closest, any, all) and point, box and circle overlap queries, with filters.
+  See [docs/QUERIES.md](docs/QUERIES.md).
+* Solid contact events (begin, stay, end, with impact speeds) and per-pair impulse
+  reports, plus sensor overlap queries.
 * A deterministic step: the same scene gives the same state bit for bit, and
   `--checksum` prints a hash of it.
 * A text scene format ([docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md)) with
@@ -107,6 +135,7 @@ orbit <scene.txt> [--steps N] [--dt S] [--out DIR] [--every N] [--width PX]
       [--html FILE] [--fps N] [--csv FILE] [--contacts] [--aabbs]
       [--ascii] [--cols N] [--rows N] [--checksum] [--stats]
       [--events] [--no-joints] [--motion] [--substeps N] [--no-sweep]
+      [--contact-events] [--ray X0,Y0,X1,Y1]...
 ```
 
 `--stats` also reports how many bodies are asleep, the joint count and the
@@ -115,7 +144,27 @@ draw joints (`--no-joints` hides them), grey out sleeping bodies, outline
 sensors with a dashed line and give bullets an orange outline; `--motion` draws
 the path each body covers in the next step. `--stats` also prints solver passes
 per step, the worst residual, and how many body-steps were swept and stopped
-short. CSV traces gain an `awake` column.
+short. CSV traces gain an `awake` column. `--contact-events` prints when solid bodies
+start and stop touching, with the impact speed; `--ray` casts rays through the final
+state and draws them on every frame (rays can also be written in the scene file).
+
+## Shapes, queries and events from code
+
+```cpp
+world.addBody(Shape::capsule(0.8, 0.3), BodyDef{});                  // a stadium
+world.addBody(Shape::roundedBox(2.0, 1.0, 0.25), BodyDef{});         // outer size kept
+world.addBody(Body::createCompound({tShapeBar, tShapeStem}, def));   // several shapes, one body
+
+RayHit hit;
+if (world.rayCastClosest({0, 5}, {10, 5}, hit)) { /* hit.body, hit.point, hit.normal */ }
+std::vector<int> nearby = world.queryCircle({3, 1}, 0.5);
+
+world.settings.recordContactEvents = true;
+world.onContactEvent = [](const ContactEvent& e) { /* e.kind, e.a, e.b, e.impactSpeed */ };
+
+SoftBody jelly = makeBlob(world, BlobDef{});                          // #include "softbody.h"
+world.applyImpulse(id, {0, 20});                                      // wakes a sleeping body
+```
 
 ## Joints, sleeping and sensors from code
 
@@ -147,19 +196,21 @@ w.sleepingCount();  w.wake(b);  w.stats().islands;
 src/        engine, scene parser, renderers and the CLI
 scenes/     example scenes (stack, pyramid, billiards, ramp, bounce, dominoes, cradle, tumble, seesaw,
             pendulums, rope, car, ragdoll, gate, pile, slider, tower, wall, wall_shot, ballbox,
-            cradle_tight, bullet, whip)
+            cradle_tight, bullet, whip, capsules, jelly, curtain, hammock, elevator, compound,
+            character, laser)
 tools/      orbit_measure: the stack, bounce, tunnelling, impact, chain, wall and timing experiments
 scripts/    gallery and bridge-scene generators
 tests/      unit and scene-level tests with a tiny built-in harness
-docs/       architecture, solver notes, scene format, roadmap, gallery
+docs/       architecture, solver notes, scene format, bodies, queries, roadmap, gallery
 ```
 
 ## Known limits
 
 Staggered stacks such as a brick wall creep at one step per frame (four
-substeps hold them still), soft contacts do not hold tall stacks, rounded
-polygon corners are not implemented, and very long heavy joint chains stretch a
-little while they whip (3 cm for sixty links, 3 mm with four substeps). See
+substeps hold them still), soft contacts do not hold tall stacks, compound
+bodies are never swept for continuous collision, queries scan every body, and
+very long heavy joint chains stretch a little while they whip (3 cm for sixty
+links, 3 mm with four substeps). See
 [docs/SOLVER.md](docs/SOLVER.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 and the [roadmap](docs/ROADMAP.md).
 
