@@ -1,0 +1,18 @@
+# Kinematic platforms. One swings sideways and one rides up and down (phase=90 starts them at
+# rest at the end of their swing, so the cargo is not jolted), each carrying boxes
+# that stay put on it by friction; the third turns slowly. Kinematic bodies are purple and push
+# whatever is in their way without ever being pushed.
+title Elevator
+gravity 0 -9.81
+view -8 -1 8 9
+
+box pos=0,-0.5 size=18,1 static friction=0.6 name=floor
+box pos=-8.5,4 size=1,10 static name=wall_l
+box pos=8.5,4 size=1,10 static name=wall_r
+
+box pos=-5.0,2.0 size=3,0.3 kinematic swing=-2.5,0 period=6 phase=90 friction=0.8 name=ferry
+box pos=-5.8,2.45 size=0.6,0.6 friction=0.8 repeat=3,0.8,0 name=ferry_cargo
+box pos=4.0,5.0 size=2.5,0.3 kinematic swing=0,2.0 period=5 phase=90 friction=0.8 name=lift
+box pos=4.0,5.45 size=0.6,0.6 friction=0.8 name=lift_cargo
+box pos=0,6.0 size=4,0.25 kinematic omega=0.35 friction=0.6 name=paddle
+circle radius=0.25 pos=-0.8,8.0 repeat=3,0.8,0 restitution=0.3 name=bead
