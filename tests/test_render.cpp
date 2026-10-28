@@ -155,3 +155,21 @@ TEST(render_outlines_bullets_and_draws_motion_streaks_on_request) {
   for (std::size_t at = moving.find("#fbbf24"); at != std::string::npos; at = moving.find("#fbbf24", at + 1)) ++streaks;
   CHECK_EQ(static_cast<int>(streaks), 1);  // only the moving body
 }
+
+TEST(svg_draws_rays_to_their_hit_or_dashed_when_they_miss) {
+  World w;
+  BodyDef d;
+  d.position = {5, 0};
+  d.isStatic = true;
+  w.addBody(Shape::circle(1.0), d);
+  RenderOptions opt;
+  opt.width = 400;
+  opt.rays.emplace_back(Vec2(0, 0), Vec2(10, 0));   // hits
+  opt.rays.emplace_back(Vec2(0, 3), Vec2(10, 3));   // misses
+  const std::string svg = renderSvg(w, AABB({-1, -4}, {11, 4}), opt);
+  CHECK(countOf(svg, "#22d3ee") == 4);               // the hit: ray line, normal tick and dot; the miss: one dashed line
+  CHECK(svg.find("stroke-dasharray=\"5 4\"") != std::string::npos);
+  RenderOptions none;
+  none.width = 400;
+  CHECK(renderSvg(w, AABB({-1, -4}, {11, 4}), none).find("#22d3ee") == std::string::npos);
+}
