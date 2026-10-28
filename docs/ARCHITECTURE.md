@@ -7,15 +7,17 @@ in this list.
 | --- | --- |
 | `vec2`, `rot`, `mat2`, `transform` | maths on doubles |
 | `aabb` | axis-aligned bounding boxes |
-| `shape` | circles and convex polygons, hull building, mass properties |
+| `shape` | circles, rounded polygons and capsules, hull building, exact mass properties |
 | `filter` | collision categories, masks and groups |
-| `body` | state, mass, impulses, energy, sleep state |
+| `body` | state, mass, impulses, energy, sleep state; kinematic and walking bodies; compound bodies (fixtures) |
 | `broadphase` | sweep-and-prune pair finding (plus a brute-force reference) |
-| `collision` | narrowphase: circle/circle, polygon/circle, SAT polygon/polygon |
+| `collision` | narrowphase: circle/circle, polygon/circle, SAT polygon/polygon with rounded corners; whole bodies part by part |
 | `toi` | separation tests and conservative-advancement time of impact for swept bodies |
 | `joint` | distance, revolute, prismatic and weld constraints with limits and motors |
 | `contact_constraint` | the per-step contact rows the solver iterates over |
-| `world` | stepping, the contact and joint solver, sleeping islands, sensor events |
+| `query` | ray casts and point, box and circle overlap queries |
+| `world` | stepping, the contact and joint solver, sleeping islands, sensor and contact events, pressure bodies |
+| `softbody` | builders for pressurised blobs, ropes and cloth out of particles and springs |
 | `scene` | text format parser |
 | `render`, `trace` | SVG, ASCII and CSV output |
 | `cli` | argument parsing and the `orbit` command |
@@ -24,7 +26,9 @@ in this list.
 
 `World::step()` runs `substeps` times (default once); each pass runs, in order:
 
-1. **integrate forces** - gravity and applied forces change velocities
+0. **pressure** - each pressure body (a blob's ring) pushes its edges outward by gas pressure.
+1. **integrate forces** - kinematic drives set their velocity so the body lands on its path;
+   walkers steer their speed; gravity (scaled per body) and applied forces change velocities
    (semi-implicit Euler: velocities first, positions use the new velocities).
    Sleeping bodies are skipped; a force applied to one wakes its island.
 2. **broadphase** - bodies are sorted by AABB minimum x; a sweep emits
@@ -33,7 +37,8 @@ in this list.
    filter forbids, pairs where neither body is awake and dynamic, and pairs of
    sensors are dropped here.
 3. **narrowphase** - each pair produces a manifold: a normal pointing from body
-   A to body B and up to two contact points. Pairs joined by a joint are
+   A to body B and up to two contact points (a compound body yields one manifold per
+   touching pair of parts, each with its own friction and restitution). Pairs joined by a joint are
    skipped. Sensor pairs only produce overlap events. A contact between an
    awake body and a sleeper wakes the sleeper's island.
 4. **velocity solve** - the manifolds become contact rows (`Constraint`); rows
@@ -48,6 +53,8 @@ in this list.
 6. **integrate positions**, scaled by each body's fraction of the step.
 7. **relax** (optional) - extra contact passes with the push-out velocity
    removed.
+7b. **contact events** (optional) - pairs that started or stopped touching are logged,
+   with impact speeds and the impulses the solver applied.
 8. **store the contact cache** - accumulated impulses for next step's warm
    start, except for anything touched by an impact.
 9. **joint position correction**.
@@ -62,6 +69,13 @@ in this list.
   other polygon is clipped against the reference face's side planes, giving up
   to two contact points. A bias keeps the same reference polygon from frame to
   frame, which avoids contact flicker.
+* **Rounded corners.** A polygon with a radius collides as its core grown by that radius.
+  The separating-axis test treats the cores as separated by `skin = r_a + r_b` less than
+  the usual distance; contacts sit halfway between the two surfaces, and the penetration is
+  `skin` minus the core separation. When the incident edge lies wholly beyond an end of the
+  reference edge the closest features are two corners, and the single contact's normal runs
+  between the corner centres instead of along a face. A capsule is a two-vertex polygon
+  (a segment) and goes through the same code.
 * **Speculative margin.** Contacts are reported up to `kContactMargin` before
   shapes touch. For such contacts the solver sets the target normal velocity to
   `gap / dt`, letting the bodies close the gap but not cross it. Without this a
@@ -146,6 +160,40 @@ Waking is just as collective: a contact from an awake body, a force, or
 `allowSleep = false` keep their island awake. Sensors still watch sleeping
 bodies, so a body that falls asleep inside a sensor does not trigger an exit.
 
+## Compound bodies
+
+A body with `fixtures` is a rigid group of shapes. Its origin is the centre of mass of the
+parts (weighted by density times area), its inertia adds each part's inertia and the
+parallel-axis term, and `Body::shape` holds only a bounding circle for code that wants a
+rough size. `collideBodies` builds a stand-in body for each part (the part's shape at the
+part's pose and with the part's friction and restitution), collides every touching pair
+and returns one manifold per pair, tagged with the part indices. The contact cache is
+keyed by both bodies and both parts, so warm starting works per part pair. A compound is
+never swept itself; fast bodies are swept against a compound only while it is at rest.
+
+## Kinematic bodies and walkers
+
+A kinematic body has zero inverse mass but still integrates its velocity. A `KinematicDrive`
+turns a sine path into a velocity at the start of each step (`(target - position) / dt`), so
+the body lands exactly on its path and contacts see its true speed. The broadphase treats a
+moving kinematic body as active, which wakes sleepers it touches, and skips pairs where
+neither body is dynamic. A walker adjusts `velocity.x` toward its target by at most
+`walkAccel * dt` right after gravity is applied.
+
+## Queries
+
+`rayCast`, `queryPoint`, `queryAABB` and `queryCircle` (see [QUERIES.md](QUERIES.md)) read
+the current state of the bodies; they never change the world and do not use the broadphase,
+which is fine up to a few hundred bodies. A ray against a rounded polygon tests the
+face planes pushed out by the radius within each face's span, and the circles around the
+vertices within each corner's wedge.
+
+## Soft bodies
+
+[BODIES.md](BODIES.md) describes the soft-body builders. In the world a soft body is just
+circle bodies and spring joints; the only addition is the pressure body, a ring of body ids
+that receives outward forces from the ideal-gas law before the force integration step.
+
 ## Sensors and events
 
 A sensor body goes through the broadphase but its manifolds are not solved.
@@ -154,6 +202,14 @@ penetration is compared with the previous step's set; additions become `Begin`
 events and removals `End` events, recorded in `World::eventLog()` and passed to
 `World::onSensorEvent`. Events are ordered by body id, so runs are
 deterministic.
+
+Solid contact events (`WorldSettings::recordContactEvents`) are produced after the solver
+has run. A pair *begins* when the solver pushes on it or a point overlaps (a speculative
+contact stops a fast body exactly at the surface, so overlap alone would miss the impact; the
+event carries the closing speed). It *ends* when the solver lets go and the gap has opened by a
+quarter of the contact margin. A pair that vanishes because its bodies fell asleep is still
+touching. A compound pair is one pair. `contactReports()` gives each pair's total normal and
+friction impulse for the step, summed over substeps.
 
 ## Determinism
 
@@ -165,6 +221,9 @@ change floating point results; do not compare checksums across builds.
 
 ## Known limits
 
+* Compound bodies are not swept for continuous collision.
+* Ray casts and overlap queries scan every body; there is no spatial index for them.
+* Soft contacts and sequential impacts see compound parts as separate contacts.
 * Soft contacts (`softcontacts`) use the one-point rows and do not hold tall
   stacks; sequential impacts handle single-point contacts only.
 * A staggered stack (a brick wall) creeps at one step per frame; four substeps
