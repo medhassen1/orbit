@@ -42,21 +42,41 @@ system or any third-party library.
 | --- | --- |
 | ![character](docs/gallery/character.svg) | ![laser](docs/gallery/laser.svg) |
 
+## Install and build
+
+Needs a C++17 compiler and CMake 3.14 or newer; nothing else.
+
+```bash
+make test                       # configure with -Werror, build, run the unit tests
+make examples                   # run the programs in examples/ (each checks its own result)
+make install-check              # install to a scratch prefix and build a separate project against it
+cmake --install build --prefix ~/.local     # to keep it: library, headers, the orbit tool, CMake package
+```
+
+Then, in your project:
+
+```cmake
+find_package(orbit CONFIG REQUIRED)
+target_link_libraries(game PRIVATE orbit::orbit)
+```
+
+```cpp
+#include <orbit/orbit.h>
+```
+
 ## Quick start
 
 ```bash
-make test                                   # build with -Werror and run the unit tests
 ./build/orbit scenes/pyramid.txt --steps 240 --ascii --stats
 ./build/orbit scenes/tumble.txt --steps 600 --every 4 --html tumble.html   # open in a browser
 ./build/orbit scenes/billiards.txt --steps 300 --out frames --csv trace.csv
 ./build/orbit scenes/gate.txt --steps 360 --events --stats    # sensor events and sleeper counts
 ./build/orbit scenes/car.txt --steps 600 --html car.html      # a motorised car climbing a ramp
 ./build/orbit scenes/bullet.txt --steps 6 --motion --stats    # fast shots stopped by thin walls
-./build/orbit scenes/cradle_tight.txt --steps 120 --stats     # a blow travelling down a row of balls
 ./build/orbit scenes/jelly.txt --steps 600 --html jelly.html  # pressurised blobs and a weight
 ./build/orbit scenes/character.txt --steps 480 --contact-events   # a walker steps over a ledge; prints impacts
 ./build/orbit scenes/laser.txt --steps 200 --ray 0,7.5,0,0 --stats    # rays: drawn in frames and printed
-make measure                                # stacks, bounces, tunnelling, chains: the numbers in docs/SOLVER.md
+make bench                                  # step time, broadphase, solver, features, queries
 make claims                                 # the headline claims of docs/SOLVER.md as pass/fail checks
 ```
 
@@ -70,47 +90,10 @@ $ ./build/orbit scenes/pyramid.txt --steps 120 --ascii --cols 60 --rows 14
 ############################################################
 ```
 
-## What is inside
-
-* Vectors, rotations, transforms, AABBs and shapes (circle, box, convex polygon
-  built from any point cloud via a convex hull).
-* Semi-implicit Euler integration with optional damping.
-* Sweep-and-prune broadphase, checked against a brute-force implementation.
-* Narrowphase: circle/circle, polygon/circle, and polygon/polygon using the
-  separating axis theorem with reference/incident face clipping for two-point
-  manifolds.
-* A sequential-impulse solver with accumulated impulses, Coulomb friction,
-  restitution, warm starting, speculative contacts and a Baumgarte overlap
-  bias.
-* Continuous collision detection: bodies that would move further than their
-  core radius per step, and any body marked `bullet`, are swept by conservative
-  advancement, so nothing tunnels through a 5 cm wall at 1000 m/s.
-* A block solver for two-point contacts (stacks of forty boxes stand), restitution
-  measured at the moment of contact (a perfectly elastic ball returns to its drop
-  height), optional sequential impacts for a real Newton's cradle, feature-id
-  warm starting, substeps, relaxation and soft contacts, with
-  solver statistics in `--stats`. Details and measurements:
-  [docs/SOLVER.md](docs/SOLVER.md).
-* Rounded polygons (a polygon `radius`), boxes with rounded corners and capsules, with
-  exact mass properties; compound bodies made of several shapes with their own materials.
-* Kinematic bodies moved by velocity or a sine path (platforms that carry what rests on
-  them), walkers that steer toward a target speed, fixed rotation and a per-body gravity scale.
-* Soft bodies built from particles and springs: pressurised blobs (ideal-gas pressure), ropes
-  and cloth. See [docs/BODIES.md](docs/BODIES.md).
-* Ray casts (closest, any, all) and point, box and circle overlap queries, with filters.
-  See [docs/QUERIES.md](docs/QUERIES.md).
-* Solid contact events (begin, stay, end, with impact speeds) and per-pair impulse
-  reports, plus sensor overlap queries.
-* A deterministic step: the same scene gives the same state bit for bit, and
-  `--checksum` prints a hash of it.
-* A text scene format ([docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md)) with
-  `repeat` for building stacks and walls.
-* Output: SVG frames, a self-contained HTML player, ASCII art, CSV traces.
-
 ## The library
 
 ```cpp
-#include "world.h"
+#include <orbit/orbit.h>
 using namespace orbit;
 
 World world;
@@ -128,27 +111,11 @@ for (int i = 0; i < 120; ++i) world.step();     // fixed 1/60 s steps
 double y = world.body(id).position.y;
 ```
 
-## Command line
+Six small programs in [examples/](examples) show the rest: stacking, ray casts, a walking character with
+contact events, a soft body, a compound body, and loading a scene; `examples/consumer` is a separate CMake project
+using the installed package. The full reference is [docs/API.md](docs/API.md).
 
-```
-orbit <scene.txt> [--steps N] [--dt S] [--out DIR] [--every N] [--width PX]
-      [--html FILE] [--fps N] [--csv FILE] [--contacts] [--aabbs]
-      [--ascii] [--cols N] [--rows N] [--checksum] [--stats]
-      [--events] [--no-joints] [--motion] [--substeps N] [--no-sweep]
-      [--contact-events] [--ray X0,Y0,X1,Y1]...
-```
-
-`--stats` also reports how many bodies are asleep, the joint count and the
-worst joint error; `--events` lists sensor begin/end events by step. SVG frames
-draw joints (`--no-joints` hides them), grey out sleeping bodies, outline
-sensors with a dashed line and give bullets an orange outline; `--motion` draws
-the path each body covers in the next step. `--stats` also prints solver passes
-per step, the worst residual, and how many body-steps were swept and stopped
-short. CSV traces gain an `awake` column. `--contact-events` prints when solid bodies
-start and stop touching, with the impact speed; `--ray` casts rays through the final
-state and draws them on every frame (rays can also be written in the scene file).
-
-## Shapes, queries and events from code
+### Shapes, queries and events
 
 ```cpp
 world.addBody(Shape::capsule(0.8, 0.3), BodyDef{});                  // a stadium
@@ -162,11 +129,11 @@ std::vector<int> nearby = world.queryCircle({3, 1}, 0.5);
 world.settings.recordContactEvents = true;
 world.onContactEvent = [](const ContactEvent& e) { /* e.kind, e.a, e.b, e.impactSpeed */ };
 
-SoftBody jelly = makeBlob(world, BlobDef{});                          // #include "softbody.h"
+SoftBody jelly = makeBlob(world, BlobDef{});                          // softbody.h
 world.applyImpulse(id, {0, 20});                                      // wakes a sleeping body
 ```
 
-## Joints, sleeping and sensors from code
+### Joints, sleeping and sensors
 
 ```cpp
 World w;
@@ -190,6 +157,75 @@ w.onSensorEvent = [](const SensorEvent& e) { /* e.kind, e.sensor, e.other */ };
 w.sleepingCount();  w.wake(b);  w.stats().islands;
 ```
 
+## What is inside
+
+* Vectors, rotations, transforms, AABBs and shapes: circles, boxes, convex polygons built from any point cloud,
+  rounded polygons, capsules, and compound bodies made of several shapes with their own materials.
+* Semi-implicit Euler integration with optional damping, gravity scale and fixed rotation.
+* Sweep-and-prune broadphase (checked against a brute-force implementation), with the sort reused between steps.
+* Narrowphase: circle/circle, polygon/circle, and polygon/polygon using the separating axis theorem with
+  reference/incident face clipping for two-point manifolds, and corner-aware contacts for rounded shapes.
+* A sequential-impulse solver with accumulated impulses, Coulomb friction, restitution, warm starting,
+  speculative contacts and a Baumgarte overlap bias; a block solver for two-point contacts (stacks of forty boxes
+  stand), restitution measured at the moment of contact, optional sequential impacts for a real Newton's cradle,
+  substeps, relaxation and soft contacts. Details and measurements: [docs/SOLVER.md](docs/SOLVER.md).
+* Continuous collision detection: bodies that would move further than their core radius per step, and any `bullet`,
+  are swept by conservative advancement, so nothing tunnels through a 5 cm wall at 1000 m/s.
+* Joints: distance (rigid, spring, rope), revolute, prismatic and weld, with limits, motors and position correction.
+* Sleeping islands, collision filtering (categories, masks, groups) and sensors with overlap events.
+* Kinematic platforms (velocity or sine-path drives) that carry what rests on them, walkers that steer toward a target
+  speed, and a force/impulse API that wakes sleepers.
+* Soft bodies built from particles and springs: pressurised blobs, ropes and cloth ([docs/BODIES.md](docs/BODIES.md)).
+* Ray casts and point, box and circle overlap queries ([docs/QUERIES.md](docs/QUERIES.md)); solid contact events with
+  impact speeds, and per-pair impulse reports.
+* A deterministic step: the same scene gives the same state bit for bit, and `--checksum` prints a hash of it.
+* A text scene format ([docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md)) and output as SVG frames, a self-contained HTML player,
+  ASCII art and CSV traces.
+
+## Performance
+
+Single-threaded, on an Intel i5-13420H (full tables and method in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)):
+
+| scene | bodies | contacts | ms per step |
+| --- | ---: | ---: | ---: |
+| pyramid, 32 rows | 529 | 2934 | 2.2 |
+| pyramid, 50 rows | 1276 | 6878 | 5.7 |
+| crowd of boxes and balls | 1003 | 2216 | 2.2 |
+| crowd of boxes and balls | 4003 | 9457 | 13.2 |
+
+A 24x24 cloth and a blob (3233 springs) steps in about 1 ms and 200 joint links in 0.19 ms. The broadphase is
+57x faster than comparing every pair at 6400 bodies. Timings are noisy on a shared machine; `make bench` reproduces them.
+
+## Command line
+
+```
+orbit <scene.txt> [--steps N] [--dt S] [--out DIR] [--every N] [--width PX]
+      [--html FILE] [--fps N] [--csv FILE] [--contacts] [--aabbs]
+      [--ascii] [--cols N] [--rows N] [--checksum] [--stats]
+      [--events] [--no-joints] [--motion] [--substeps N] [--no-sweep]
+      [--contact-events] [--ray X0,Y0,X1,Y1]...
+```
+
+`--stats` also reports how many bodies are asleep, the joint count and the worst joint error, solver passes per step, the worst
+residual, and how many body-steps were swept and stopped short; `--events` lists sensor begin/end events by step.
+`--contact-events` prints when solid bodies start and stop touching, with the impact speed; `--ray` casts rays through the final
+state and draws them on every frame (rays can also be written in the scene file). SVG frames draw joints (`--no-joints` hides them),
+grey out sleeping bodies, outline sensors with a dashed line and give bullets an orange outline; `--motion` draws the path each body
+covers in the next step. CSV traces gain an `awake` column.
+
+## Documentation
+
+| | |
+| --- | --- |
+| [docs/API.md](docs/API.md) | the library API |
+| [docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md) | the text scene format |
+| [docs/BODIES.md](docs/BODIES.md) | rounded shapes, kinematic bodies, compounds, soft bodies, events |
+| [docs/QUERIES.md](docs/QUERIES.md) | ray casts and overlap queries |
+| [docs/SOLVER.md](docs/SOLVER.md) | solver design, settings and measurements |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | how a step works |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | performance numbers and the optimisations behind them |
+| [docs/ROADMAP.md](docs/ROADMAP.md), [CHANGELOG.md](CHANGELOG.md) | what was built when |
+
 ## Layout
 
 ```
@@ -198,21 +234,19 @@ scenes/     example scenes (stack, pyramid, billiards, ramp, bounce, dominoes, c
             pendulums, rope, car, ragdoll, gate, pile, slider, tower, wall, wall_shot, ballbox,
             cradle_tight, bullet, whip, capsules, jelly, curtain, hammock, elevator, compound,
             character, laser)
-tools/      orbit_measure: the stack, bounce, tunnelling, impact, chain, wall and timing experiments
-scripts/    gallery and bridge-scene generators
+examples/   six API programs and a consumer project for the installed package
+tools/      orbit_measure (solver experiments) and orbit_bench (performance)
+scripts/    gallery, install check, bridge and chain generators
 tests/      unit and scene-level tests with a tiny built-in harness
-docs/       architecture, solver notes, scene format, bodies, queries, roadmap, gallery
+docs/       API, architecture, solver notes, scene format, bodies, queries, benchmarks, roadmap, gallery
 ```
 
 ## Known limits
 
-Staggered stacks such as a brick wall creep at one step per frame (four
-substeps hold them still), soft contacts do not hold tall stacks, compound
-bodies are never swept for continuous collision, queries scan every body, and
-very long heavy joint chains stretch a little while they whip (3 cm for sixty
-links, 3 mm with four substeps). See
-[docs/SOLVER.md](docs/SOLVER.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-and the [roadmap](docs/ROADMAP.md).
+Staggered stacks such as a brick wall creep at one step per frame (four substeps hold them still), soft contacts do not
+hold tall stacks, compound bodies are never swept for continuous collision, queries scan every body, and very long heavy joint
+chains stretch a little while they whip (3 cm for sixty links, 3 mm with four substeps). See [docs/SOLVER.md](docs/SOLVER.md),
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the [roadmap](docs/ROADMAP.md).
 
 ## License
 
