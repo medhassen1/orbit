@@ -35,12 +35,18 @@
 - [x] Solver statistics in `--stats`; bullet outlines and `--motion` streaks in SVG
 - [x] Stress scenes (tower, wall, cannonball, ball box, bullets, tight cradle) and `orbit_measure`
 - [x] docs/SOLVER.md with measured tables
-- [ ] Rounded polygon corners (a polygon radius): needs vertex normals in the separating axis test; moved to day 4
+- [x] Rounded polygon corners (a polygon radius), done on day 4
 
 ## Day 4 - Extra features
-- [ ] Springs and soft-body chains
-- [ ] Ray casts and AABB queries
-- [ ] Trigger (sensor) shapes and contact callbacks
+- [x] Rounded polygons, rounded boxes and capsules with exact mass properties and corner-aware contacts
+- [x] Soft bodies: pressurised blobs, ropes and cloth out of particles and springs (`softbody.h`, `blob` / `rope` / `cloth`)
+- [x] Ray casts (closest, any, all) and point, box and circle overlap queries, with filters
+- [x] Sensor overlap queries; solid contact events (begin, stay, end), impact speeds and per-pair impulse reports
+- [x] Compound bodies: several shapes per body, each with its own density, friction and restitution
+- [x] Kinematic bodies (velocity or sine-path drives) that carry riders, and static bodies unchanged
+- [x] A character-style walker, fixed rotation, per-body gravity scale, and a force / impulse API that wakes sleepers
+- [x] Scene format, SVG (rounded outlines, kinematic colour, rays, spring lattices) and CLI (`--contact-events`, `--ray`) support
+- [x] Scenes: capsules, jelly, curtain, hammock, elevator, compound, character, laser
 
 ## Day 5 - Release
 - [ ] Benchmarks and scaling charts
