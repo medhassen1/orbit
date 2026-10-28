@@ -56,14 +56,17 @@ void line(std::ostream& out, const Projection& proj, Vec2 a, Vec2 b, const char*
 
 // Joints are drawn on top of the bodies: pins as rings, rods and ropes as
 // lines, springs as zigzags, rails as dashed tracks and welds as small squares.
-void drawJoint(std::ostream& out, const Projection& proj, const World& world, const Joint& j) {
+void drawJoint(std::ostream& out, const Projection& proj, const World& world, const Joint& j, bool dense) {
   const std::vector<Body>& bodies = world.bodies();
   const Vec2 pa = j.anchorA(bodies);
   const Vec2 pb = j.anchorB(bodies);
   const char* const kInk = "#fde68a";
   switch (j.type()) {
     case JointType::Distance: {
-      if (j.def().frequency > 0.0) {
+      if (dense) {
+        // Soft bodies have hundreds of springs: thin straight lines keep the picture readable and the file small.
+        line(out, proj, pa, pb, "#64748b", 1.0);
+      } else if (j.def().frequency > 0.0) {
         const Vec2 d = pb - pa;
         const double len = length(d);
         const Vec2 dir = len > kEpsilon ? d / len : Vec2(1, 0);
@@ -171,7 +174,8 @@ std::string renderSvg(const World& world, const AABB& view, const RenderOptions&
   }
 
   if (options.showJoints) {
-    for (const Joint& j : world.joints()) drawJoint(out, proj, world, j);
+    const bool dense = world.joints().size() > 60;
+    for (const Joint& j : world.joints()) drawJoint(out, proj, world, j, dense);
   }
 
   for (const auto& ray : options.rays) {
