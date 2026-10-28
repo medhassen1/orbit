@@ -329,8 +329,8 @@ bodies fall asleep sooner.
 * Sequential impacts apply to single-point contacts only.
 * Staggered stacks (brick walls) need substeps to be perfectly still.
 * Mass ratios above about 50:1 in a stack need `warmscale`, substeps or relaxation; 500:1 needs `warmscale 0.7`.
-* Rounded polygon corners (a polygon "radius") are not implemented; the narrow
-  phase would need vertex normals in the separating axis test.
+* Rounded polygons are handled by treating the radius as skin on the core polygon. Near a rounded
+  corner the time of impact uses a lower bound on the gap, so a swept body can stop slightly early there.
 * A bullet is swept against everything, which costs a pass over the world per
   bullet per step.
 * A swept body loses the remainder of its step after the time of impact, so a
