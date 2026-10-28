@@ -1,0 +1,16 @@
+# A character-style walker: an upright capsule that cannot tip over, steering toward a target
+# speed. It steps over a low ledge thanks to its round bottom, is stopped by a high one, then a
+# second walker steps onto a moving barge where a passenger (not a walker) is carried by friction. Run with --contact-events to see where it lands.
+title Character
+gravity 0 -9.81
+view -2 -1 22 6
+
+box pos=10,-0.5 size=26,1 static friction=0.8 restitution=0 name=floor
+box pos=5.5,0.075 size=1.5,0.15 static restitution=0 name=ledge
+box pos=11,0.4 size=1.0,0.8 static restitution=0 name=block
+box pos=21.5,2 size=1,4 static name=wall
+
+capsule length=0.8 radius=0.3 angle=90 pos=0,0.7 fixedrotation walk=2.2 walkaccel=25 friction=0.2 restitution=0 name=hero
+capsule length=0.8 radius=0.3 angle=90 pos=14,0.7 fixedrotation walk=1.2 friction=0.3 restitution=0 name=walker
+box pos=17,0.2 size=3,0.3 kinematic swing=1.5,0 period=5 friction=0.9 name=barge
+capsule length=0.8 radius=0.3 angle=90 pos=17,1.0 fixedrotation friction=0.9 restitution=0 name=passenger
