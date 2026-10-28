@@ -173,3 +173,27 @@ TEST(svg_draws_rays_to_their_hit_or_dashed_when_they_miss) {
   none.width = 400;
   CHECK(renderSvg(w, AABB({-1, -4}, {11, 4}), none).find("#22d3ee") == std::string::npos);
 }
+
+TEST(svg_draws_big_spring_lattices_as_plain_lines) {
+  World w;
+  for (int i = 0; i < 70; ++i) {
+    BodyDef d;
+    d.position = {static_cast<double>(i) * 0.5, 0};
+    w.addBody(Shape::circle(0.1), d);
+  }
+  for (int i = 0; i + 1 < 70; ++i) {
+    JointDef j;
+    j.type = JointType::Distance;
+    j.a = i;
+    j.b = i + 1;
+    j.length = 0.5;
+    j.frequency = 5.0;
+    w.addJoint(j);
+  }
+  RenderOptions opt;
+  opt.width = 600;
+  const std::string svg = renderSvg(w, AABB({-1, -1}, {36, 1}), opt);
+  CHECK(countOf(svg, "#64748b") == 69);             // one thin line per spring
+  CHECK(countOf(svg, "#fde68a") == 0);              // no zigzag ink
+  CHECK(svg.size() < 30000);  // zigzags would add about 17 more line segments per spring
+}
