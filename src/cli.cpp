@@ -233,7 +233,11 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
   ro.showAabbs = o.aabbs;
   ro.showJoints = !o.hideJoints;
   ro.showMotion = o.motion;
-  for (const RayArg& r : o.rays) ro.rays.emplace_back(r.from, r.to);
+  // Rays from the scene file come first, then those given on the command line.
+  std::vector<RayArg> rays;
+  for (const auto& r : scene.rays) rays.push_back({r.first, r.second});
+  rays.insert(rays.end(), o.rays.begin(), o.rays.end());
+  for (const RayArg& r : rays) ro.rays.emplace_back(r.from, r.to);
   std::vector<std::string> htmlFrames;
   const bool wantFrames = !o.outDir.empty() || !o.htmlPath.empty();
   const double e0 = world.totalEnergy();
@@ -323,7 +327,7 @@ int runCli(const CliOptions& o, std::ostream& out, std::ostream& err) {
       out << "\n";
     }
   }
-  for (const RayArg& r : o.rays) {
+  for (const RayArg& r : rays) {
     char buf[200];
     std::snprintf(buf, sizeof buf, "ray (%g, %g) -> (%g, %g): ", r.from.x, r.from.y, r.to.x, r.to.y);
     out << buf;
