@@ -1,0 +1,51 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds the library, tool and docs for Linux and macOS and
+# attaches them to a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DORBIT_WERROR=ON -DCMAKE_INSTALL_PREFIX=stage
+      - run: cmake --build build -j
+      - run: ./build/orbit_tests
+      - run: cmake --install build
+      - name: Bundle scenes and docs
+        run: |
+          cp -r scenes stage/scenes
+          cp -r docs stage/docs
+          cp README.md LICENSE CHANGELOG.md stage/
+      - name: Archive
+        run: |
+          NAME="orbit-${GITHUB_REF_NAME}-${{ runner.os }}"
+          mv stage "$NAME"
+          tar czf "$NAME.tar.gz" "$NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-${{ runner.os }}
+          path: orbit-*.tar.gz
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.tar.gz
+          generate_release_notes: true
