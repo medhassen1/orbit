@@ -43,10 +43,28 @@
 - Contact rows live in `contact_constraint.h` and on the world for the whole step; the impulse cache is stored after positions move.
 - Gallery frames regenerated: physics differs by small amounts from day 2.
 
+### Added in day 4
+- Rounded polygons: `Shape::polygon(points, radius)`, `Shape::roundedBox`, `Shape::capsule`; the narrowphase treats the radius as skin (corner-to-corner contacts get a normal between the corner centres), time of impact subtracts it, and area, centroid and inertia include the band exactly (checked against brute-force integration).
+- Kinematic bodies (constant velocity or a sine-path `KinematicDrive`) that carry riders and wake sleepers they touch; `fixedRotation`; per-body `gravityScale`; walkers (`walk`, `walkaccel`).
+- World force and impulse API (`applyForce`, `applyImpulse`, `applyAngularImpulse`, `setVelocity`, ...) that wakes sleeping bodies.
+- Compound bodies (`Body::createCompound`, `compound` / `part` in scenes): mass, centre of mass and inertia from the parts, part-by-part collision with per-part materials, contact cache keyed by part pair, static compounds swept against.
+- Queries: ray casts (closest, any, all), point, box and circle overlap queries, `QueryFilter`; exact against circles and rounded polygons (verified by brute-force marching).
+- Contact events (begin, stay, end with impact speed) and per-pair impulse reports (`recordContactEvents`); `sensorOverlaps`.
+- Soft bodies: `softbody.h` blobs (ideal-gas pressure rings), ropes and cloth built from circle particles and spring joints; `World::addPressureBody`; `blob`, `rope`, `cloth` scene directives.
+- Scene: `capsule`, rounded `box` / `polygon`, `kinematic`, `swing` / `period` / `phase`, `fixedrotation`, `gravityscale`, `walk`, `compound` / `part`, `ray`.
+- Renderer: rounded outlines, parts of compounds, kinematic colour, rays, thin lines for spring lattices; CLI `--contact-events` and `--ray`.
+- Eight scenes (capsules, jelly, curtain, hammock, elevator, compound, character, laser) and gallery frames.
+- 143 new tests (314 to 457), including a brute-force check of ray casts and mass properties and conservation checks (pressure cannot move a blob's centre of mass).
+
+### Changed in day 4
+- Manifolds carry the combined friction and restitution of the shapes that touched (needed for per-part materials); the contact cache is keyed by both bodies and both parts.
+- Floating-point rounding in one expression (gravity during an impact) changed, so chaotic scenes such as `wall_shot` differ in the last bits from day 3; the documented claims (`make claims`) all still hold.
+- A drive with a `phase` now starts where the body was drawn instead of jumping to the phase offset.
+
 ### Known limitations
+- Compound bodies are not swept for continuous collision; ray casts and overlap queries scan every body.
 - Staggered stacks (a brick wall) creep at one step per frame; `substeps 4` holds them still.
 - Soft contacts use the one-point rows and do not hold tall stacks; sequential impacts handle single-point contacts only.
-- Rounded polygon corners are not implemented.
 - A swept body loses the remainder of its step after the time of impact.
 - Very long heavy chains (sixty links) stretch up to 3 cm while whipping; four substeps reduce this to 3 mm.
 - Revolute limits are measured in unwrapped angles and cannot span more than one turn.
