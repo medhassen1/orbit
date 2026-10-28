@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720.000" height="450.000" viewBox="0 0 720.000 450.000">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<polygon points="-45.000,450.000 765.000,450.000 765.000,405.000 -45.000,405.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="-45.000,450.000 0.000,450.000 0.000,0.000 -45.000,0.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="720.000,450.000 765.000,450.000 765.000,0.000 720.000,0.000" fill="#6b7280" stroke="#0f172a" stroke-width="1"/>
+<polygon points="266.180,321.750 401.180,321.750 401.180,308.250 266.180,308.250" fill="#a78bfa" stroke="#0f172a" stroke-width="1"/>
+<polygon points="284.180,308.250 311.180,308.250 311.180,281.250 284.180,281.250" fill="hsl(188,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="320.180,308.250 347.180,308.250 347.180,281.250 320.180,281.250" fill="hsl(325,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="356.180,308.250 383.180,308.250 383.180,281.250 356.180,281.250" fill="hsl(102,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="483.750,286.158 596.250,286.158 596.250,272.658 483.750,272.658" fill="#a78bfa" stroke="#0f172a" stroke-width="1"/>
+<polygon points="526.500,272.658 553.500,272.658 553.500,245.658 526.500,245.658" fill="hsl(16,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<polygon points="339.877,222.902 390.911,50.288 380.123,47.098 329.089,219.712" fill="#a78bfa" stroke="#0f172a" stroke-width="1"/>
+<circle cx="12.607" cy="393.750" r="11.250" fill="hsl(290,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="12.607" y1="393.750" x2="3.012" y2="387.876" stroke="#0f172a" stroke-width="1.5"/>
+<circle cx="170.967" cy="393.750" r="11.250" fill="hsl(67,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="170.967" y1="393.750" x2="168.354" y2="382.808" stroke="#0f172a" stroke-width="1.5"/>
+<circle cx="35.356" cy="393.441" r="11.250" fill="hsl(204,65%,55%)" stroke="#0f172a" stroke-width="1"/>
+<line x1="35.356" y1="393.441" x2="28.696" y2="384.374" stroke="#0f172a" stroke-width="1.5"/>
+<text x="8" y="18" font-family="monospace" font-size="13" fill="#e2e8f0">Elevator  step 220</text>
+</svg>
