@@ -1,0 +1,12 @@
+# Cloth pinned along its top edge, with balls thrown against it. The cloth's particles use
+# structural, shear and bend springs; the balls bounce off and swing it.
+title Curtain
+gravity 0 -9.81
+view -5 -1 5 8
+
+box pos=0,-0.5 size=12,1 static friction=0.6 name=floor
+box pos=-5.5,3.5 size=0.5,9 static name=wall_l
+box pos=5.5,3.5 size=0.5,9 static name=wall_r
+cloth origin=-1.5,6.5 size=3,4 grid=12,14 frequency=12 damping=0.5 pin=top name=drape
+circle radius=0.35 pos=-4.0,3.5 vel=6,2 density=2 name=ball1
+circle radius=0.3 pos=4.0,2.5 vel=-5,3 density=2 name=ball2
