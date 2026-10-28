@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 
 #include "broadphase.h"
@@ -190,7 +191,7 @@ void World::stepOnce() {
   { PhaseTimer t(prof, timings_.pressure); applyPressure(); }
   { PhaseTimer t(prof, timings_.forces); integrateForces(); }
   { PhaseTimer t(prof, timings_.collide); detectCollisions(); }
-  { PhaseTimer t(prof, timings_.solve); solveVelocities(); }
+  solveVelocities();  // times its own preparation and passes
   std::vector<double> fraction(bodies_.size(), 1.0);
   if (settings.continuous) { PhaseTimer t(prof, timings_.sweep); findTimesOfImpact(fraction); }
   { PhaseTimer t(prof, timings_.integrate); integratePositions(fraction); }
@@ -575,6 +576,8 @@ double solveContactPass(std::vector<Constraint>& constraints) {
 }  // namespace
 
 void World::solveVelocities() {
+  std::optional<PhaseTimer> prepareTimer;
+  prepareTimer.emplace(settings.profile, timings_.prepare);
   std::vector<Constraint>& constraints = constraints_;
   constraints.clear();
   constraints.reserve(manifolds_.size());
@@ -674,6 +677,8 @@ void World::solveVelocities() {
 
   if (settings.sequentialImpacts) resolveSequentialImpacts(constraints, settings.restitutionThreshold);
 
+  prepareTimer.reset();
+  PhaseTimer solveTimer(settings.profile, timings_.solve);
   int passes = 0;
   double residual = 0.0;
   const bool anythingToSolve = !constraints.empty() || !joints_.empty();

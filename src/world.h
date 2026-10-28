@@ -131,7 +131,8 @@ struct StepTimings {
   double pressure = 0.0;   // soft body pressure forces
   double forces = 0.0;     // drives, walkers, gravity and applied forces
   double collide = 0.0;    // broadphase and narrowphase
-  double solve = 0.0;      // contact preparation, warm starting and the velocity solver
+  double prepare = 0.0;    // building contact rows, warm starting, ordering, preparing joints
+  double solve = 0.0;      // the velocity solver passes
   double sweep = 0.0;      // continuous collision detection
   double integrate = 0.0;  // moving the bodies
   double relax = 0.0;      // relaxation passes
@@ -140,7 +141,7 @@ struct StepTimings {
   double joints = 0.0;     // joint position correction
   double sleeping = 0.0;   // islands and sleep timers
 
-  double total() const { return pressure + forces + collide + solve + sweep + integrate + relax + events + cache + joints + sleeping; }
+  double total() const { return pressure + forces + collide + prepare + solve + sweep + integrate + relax + events + cache + joints + sleeping; }
 };
 
 class World {

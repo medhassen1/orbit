@@ -117,7 +117,7 @@ StepStatsRow timeSteps(World& w, int warmup, int measure, bool wantPhases = fals
     contacts = std::max(contacts, w.stats().contacts);
     if (wantPhases) {
       const StepTimings& t = w.timings();
-      sum.pressure += t.pressure; sum.forces += t.forces; sum.collide += t.collide; sum.solve += t.solve;
+      sum.pressure += t.pressure; sum.forces += t.forces; sum.collide += t.collide; sum.prepare += t.prepare; sum.solve += t.solve;
       sum.sweep += t.sweep; sum.integrate += t.integrate; sum.relax += t.relax; sum.events += t.events;
       sum.cache += t.cache; sum.joints += t.joints; sum.sleeping += t.sleeping;
     }
@@ -125,8 +125,8 @@ StepStatsRow timeSteps(World& w, int warmup, int measure, bool wantPhases = fals
   StepStatsRow row;
   row.medianMs = median(times);
   const double k = 1.0 / std::max(1, measure);
-  row.phases = {sum.pressure * k, sum.forces * k, sum.collide * k, sum.solve * k, sum.sweep * k, sum.integrate * k,
-                sum.relax * k, sum.events * k, sum.cache * k, sum.joints * k, sum.sleeping * k};
+  row.phases = {sum.pressure * k, sum.forces * k, sum.collide * k, sum.prepare * k, sum.solve * k, sum.sweep * k,
+                sum.integrate * k, sum.relax * k, sum.events * k, sum.cache * k, sum.joints * k, sum.sleeping * k};
   row.contacts = contacts;
   row.bodies = static_cast<int>(w.bodies().size());
   return row;
@@ -171,8 +171,8 @@ void runScaling(const Options& o) {
 // ---- phases ----------------------------------------------------------------
 
 void runPhases(const Options& o) {
-  header("Where a step spends its time", "| scene | bodies | ms/step | collide | solve | sweep | integrate | cache | sleeping | other |",
-         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+  header("Where a step spends its time", "| scene | bodies | ms/step | collide | prepare | solve | sweep | integrate | cache | sleeping | other |",
+         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
   struct Case {
     std::string name;
     World (*make)(int);
@@ -188,8 +188,9 @@ void runPhases(const Options& o) {
     const double total = std::max(1e-9, t.total());
     auto pct = [&](double v) { return 100.0 * v / total; };
     const double other = t.pressure + t.forces + t.relax + t.events + t.joints;
-    std::printf("| %s | %d | %.3f | %.0f%% | %.0f%% | %.0f%% | %.0f%% | %.0f%% | %.0f%% | %.0f%% |\n", c.name.c_str(), s.bodies, t.total(),
-                pct(t.collide), pct(t.solve), pct(t.sweep), pct(t.integrate), pct(t.cache), pct(t.sleeping), pct(other));
+    std::printf("| %s | %d | %.3f | %.0f%% | %.0f%% | %.0f%% | %.0f%% | %.0f%% | %.0f%% | %.0f%% | %.0f%% |\n", c.name.c_str(), s.bodies,
+                t.total(), pct(t.collide), pct(t.prepare), pct(t.solve), pct(t.sweep), pct(t.integrate), pct(t.cache), pct(t.sleeping),
+                pct(other));
   }
 }
 
