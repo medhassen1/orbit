@@ -112,3 +112,22 @@ TEST(svg_draws_rounded_shapes_and_marks_kinematic_bodies) {
   for (std::size_t i = at; i < svg.find("\"", at + 17); ++i) commas += svg[i] == ',' ? 1 : 0;
   CHECK(commas >= 12);
 }
+
+TEST(a_phased_swing_starts_exactly_where_the_body_was_drawn) {
+  Scene s = parseScene("box size=2,0.5 pos=3,4 kinematic swing=2,1 period=4 phase=90\n");
+  World& w = s.world;
+  const Vec2 start = w.body(0).position;
+  CHECK_NEAR(start.x, 3.0, 1e-12);
+  w.step();
+  // Phase 90 starts at the end of the swing, at rest: after one step it has barely moved.
+  CHECK(distance(w.body(0).position, start) < 1e-3);
+  for (int i = 0; i < 119; ++i) w.step();  // two seconds: half a period, the far end of the swing
+  CHECK_NEAR(w.body(0).position.x, 3.0 - 4.0, 1e-9);
+  CHECK_NEAR(w.body(0).position.y, 4.0 - 2.0, 1e-9);
+}
+
+TEST(scene_ray_directive_stores_rays_for_drawing) {
+  const Scene s = parseScene("ray 0 0 4 3\nray -1 -1 -2 -2\n");
+  CHECK(s.rays.size() == 2);
+  CHECK(s.rays[0].first == Vec2(0, 0) && s.rays[0].second == Vec2(4, 3));
+}
