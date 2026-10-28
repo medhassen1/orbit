@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.0] - 2026-10-28
 
 ### Added
 - Vector, rotation, matrix, transform and AABB maths.
@@ -60,6 +60,12 @@
 - Manifolds carry the combined friction and restitution of the shapes that touched (needed for per-part materials); the contact cache is keyed by both bodies and both parts.
 - Floating-point rounding in one expression (gravity during an impact) changed, so chaotic scenes such as `wall_shot` differ in the last bits from day 3; the documented claims (`make claims`) all still hold.
 - A drive with a `phase` now starts where the body was drawn instead of jumping to the phase offset.
+
+### Added in day 5
+- `orbit.h` umbrella header, six library examples built and run in CI, an installable CMake package and a consumer project that checks the install.
+- Per-phase step timings (`Settings::profile`) and the `orbit_bench` harness (bodies, broadphase, solver iterations, substeps, features, queries); results in docs/BENCHMARKS.md.
+- Broadphase order reuse with an insertion sort, shared swept path boxes, a sorted contact cache and a reused row buffer; results are bit-identical.
+- API reference (docs/API.md), README overhaul with a test that compiles its snippets, CI matrix with a macOS job, and a tag-triggered release workflow.
 
 ### Known limitations
 - Compound bodies are not swept for continuous collision; ray casts and overlap queries scan every body.

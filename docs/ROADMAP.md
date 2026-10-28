@@ -49,6 +49,6 @@
 - [x] Scenes: capsules, jelly, curtain, hammock, elevator, compound, character, laser
 
 ## Day 5 - Release
-- [ ] Benchmarks and scaling charts
-- [ ] Documentation pass and API reference
-- [ ] CI matrix and 0.1.0 release
+- [x] Benchmarks and profiling with measured before and after tables
+- [x] Documentation pass, API reference, examples and gallery
+- [x] CI matrix and tag-triggered 0.1.0 release
