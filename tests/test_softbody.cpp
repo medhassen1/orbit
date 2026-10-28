@@ -57,13 +57,13 @@ TEST(a_blob_has_the_expected_particles_springs_and_rest_area) {
   CHECK_NEAR(centroid(w, sb).x, 1.0, 1e-9);
   CHECK_NEAR(centroid(w, sb).y, 2.0, 1e-9);
   // Particles of one blob share a negative group, so they never collide with each other.
-  const Body& a = w.body(sb.particles[0]);
-  const Body& b = w.body(sb.particles[1]);
-  CHECK(a.filter.group < 0 && a.filter.group == b.filter.group);
-  CHECK(!shouldCollide(a.filter, b.filter));
+  const CollisionFilter a = w.body(sb.particles[0]).filter;  // copied: adding bodies below may move the vector
+  const CollisionFilter b = w.body(sb.particles[1]).filter;
+  CHECK(a.group < 0 && a.group == b.group);
+  CHECK(!shouldCollide(a, b));
   // A second blob gets its own group.
   const SoftBody other = makeBlob(w, def);
-  CHECK(w.body(other.particles[0]).filter.group != a.filter.group);
+  CHECK(w.body(other.particles[0]).filter.group != a.group);
 }
 
 TEST(blob_options_turn_springs_pressure_and_braces_off) {
