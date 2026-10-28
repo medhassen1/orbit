@@ -1,6 +1,7 @@
 #include "world.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -30,6 +31,7 @@ int World::addJoint(JointDef def) {
 }
 
 void World::step() {
+  timings_ = StepTimings{};
   events_.clear();
   contactEvents_.clear();
   reportAccum_.clear();
@@ -161,19 +163,42 @@ void World::setVelocity(int id, Vec2 velocity, double angularVelocity) {
   b.angularVelocity = b.fixedRotation ? 0.0 : angularVelocity;
 }
 
+namespace {
+
+// Adds the time between construction and destruction to a counter, but only when profiling is on.
+class PhaseTimer {
+ public:
+  PhaseTimer(bool enabled, double& sink) : enabled_(enabled), sink_(sink) {
+    if (enabled_) start_ = std::chrono::steady_clock::now();
+  }
+  ~PhaseTimer() {
+    if (enabled_) sink_ += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start_).count();
+  }
+  PhaseTimer(const PhaseTimer&) = delete;
+  PhaseTimer& operator=(const PhaseTimer&) = delete;
+
+ private:
+  bool enabled_;
+  double& sink_;
+  std::chrono::steady_clock::time_point start_;
+};
+
+}  // namespace
+
 void World::stepOnce() {
-  applyPressure();
-  integrateForces();
-  detectCollisions();
-  solveVelocities();
+  const bool prof = settings.profile;
+  { PhaseTimer t(prof, timings_.pressure); applyPressure(); }
+  { PhaseTimer t(prof, timings_.forces); integrateForces(); }
+  { PhaseTimer t(prof, timings_.collide); detectCollisions(); }
+  { PhaseTimer t(prof, timings_.solve); solveVelocities(); }
   std::vector<double> fraction(bodies_.size(), 1.0);
-  if (settings.continuous) findTimesOfImpact(fraction);
-  integratePositions(fraction);
-  if (settings.relaxIterations > 0) relaxContacts();
-  if (settings.recordContactEvents) emitContactEvents();
-  storeContactCache();
-  correctJointPositions();
-  updateSleeping();
+  if (settings.continuous) { PhaseTimer t(prof, timings_.sweep); findTimesOfImpact(fraction); }
+  { PhaseTimer t(prof, timings_.integrate); integratePositions(fraction); }
+  if (settings.relaxIterations > 0) { PhaseTimer t(prof, timings_.relax); relaxContacts(); }
+  if (settings.recordContactEvents) { PhaseTimer t(prof, timings_.events); emitContactEvents(); }
+  { PhaseTimer t(prof, timings_.cache); storeContactCache(); }
+  { PhaseTimer t(prof, timings_.joints); correctJointPositions(); }
+  { PhaseTimer t(prof, timings_.sleeping); updateSleeping(); }
   constraints_.clear();  // the rows hold pointers into bodies_, so never leave them behind
   simTime_ += settings.dt;
 }
