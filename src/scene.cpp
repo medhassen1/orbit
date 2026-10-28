@@ -209,7 +209,8 @@ void addBodiesWith(int line, Scene& scene, std::map<std::string, int>& names, co
     if (swings) {
       Body& b = world.body(id);
       b.hasDrive = true;
-      b.drive.origin = b.position;
+      // The body starts where it was drawn, whatever the phase: shift the swing's centre to match.
+      b.drive.origin = b.position - swingAmplitude * std::sin(swingPhase);
       b.drive.amplitude = swingAmplitude;
       b.drive.period = swingPeriod;
       b.drive.phase = swingPhase;
@@ -641,6 +642,12 @@ Scene parseScene(std::istream& in) {
       expectArgs(line, tok, 1, "sleeping on|off");
       if (tok[1] != "on" && tok[1] != "off") throw SceneError(line, "sleeping expects on or off");
       s.allowSleeping = tok[1] == "on";
+    } else if (cmd == "ray") {
+      expectArgs(line, tok, 4, "ray x0 y0 x1 y1");
+      const Vec2 from{parseNumber(line, tok[1], "ray x0"), parseNumber(line, tok[2], "ray y0")};
+      const Vec2 to{parseNumber(line, tok[3], "ray x1"), parseNumber(line, tok[4], "ray y1")};
+      if (from == to) throw SceneError(line, "a ray needs two different points");
+      scene.rays.emplace_back(from, to);
     } else if (cmd == "blob") {
       addBlob(line, scene, names, optionsFrom(tok, 1));
     } else if (cmd == "rope") {

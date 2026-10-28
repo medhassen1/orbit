@@ -3,6 +3,8 @@
 #include <istream>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "aabb.h"
 #include "world.h"
@@ -25,6 +27,7 @@ struct Scene {
   bool hasView = false;
   AABB view;  // only meaningful when hasView
   std::string title;
+  std::vector<std::pair<Vec2, Vec2>> rays;  // `ray` lines: drawn in every frame, and printed by the command line tool
 };
 
 // Parses the text scene format described in docs/SCENE_FORMAT.md.
