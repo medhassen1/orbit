@@ -33,15 +33,24 @@ See [SOLVER.md](SOLVER.md) for what each does and the measurements behind the de
 ## Bodies
 
 ```
-circle  radius=R         [options]
-box     size=W,H         [options]
-polygon points=x,y;x,y;… [options]
+circle  radius=R                  [options]
+box     size=W,H [radius=r|round=r] [options]
+polygon points=x,y;x,y;… [radius=r] [options]
+capsule length=L radius=r         [options]
 ```
 
 Polygon points are taken as a convex hull, so order and winding do not matter
 (at least three non-collinear points, at most 64 after hulling). Positions
 refer to the origin of the coordinates you wrote the points in: a polygon drawn
 from (0,0) to (2,2) with `pos=10,0` spans (10,0) to (12,2).
+
+**Rounded shapes.** `radius=r` on a box or polygon grows the shape outward by `r`,
+rounding every corner with a circular arc (the straight sides stay where they were
+drawn, so the outer size grows by `2r`). `round=r` on a box keeps its outer
+`size` and rounds the corners instead (`r` at most half the shorter side).
+A `capsule` is a stadium: a segment `length` long along its local x axis, grown by
+`radius`, so it measures `length + 2 radius` by `2 radius`; turn it with `angle=`.
+Mass, centre of mass and inertia include the rounded band exactly.
 
 ### Options
 
@@ -63,10 +72,95 @@ from (0,0) to (2,2) with `pos=10,0` spans (10,0) to (12,2).
 | `group` | integer | `0` | shared non-zero group overrides masks: positive always collides, negative never |
 | `nosleep` | flag | off | keep this body (and so its whole island) awake |
 | `bullet` | flag | off | sweep this body against every other body, static or dynamic, so it cannot tunnel through a thin one; not allowed on static bodies |
+| `kinematic` | flag | off | a body moved by its `vel` / `omega` (or a `swing`) that nothing can push; see [Kinematic bodies](#kinematic-bodies) |
+| `swing` | `dx,dy` | none | kinematic only: sine-wave amplitude of a scripted back-and-forth path |
+| `period` | seconds | none | kinematic only: time of one swing; required with `swing` |
+| `phase` | degrees | `0` | kinematic only: where in the swing the body starts; the body still starts where it was drawn |
+| `fixedrotation` | flag | off | the body never turns (infinite rotational inertia) |
+| `gravityscale` | number | `1` | multiplies gravity for this body; `0` floats, negative rises |
+| `walk` | m/s | none | make the body a walker steering its horizontal speed toward this value |
+| `walkaccel` | m/s² | `30` | how fast a walker may change speed; needs `walk` |
 
 Body names must be unique: joints refer to bodies by name, and a body can also
 be addressed by its index (the order of the lines, starting at 0). A `repeat`
 creates `name0`, `name1`, ... so each copy has its own name.
+
+## Kinematic bodies
+
+A `kinematic` body has infinite mass and ignores gravity and collisions with
+anything that could push it, yet it moves: with `vel` and `omega` at a constant rate,
+or along a `swing`, a sine wave `start + A (sin(2πt/period + phase) − sin phase)`
+that begins exactly where the body was drawn. Contacts see its real velocity, so a
+box on a moving platform is carried by friction, and a platform shoves whatever is in its way.
+Kinematic bodies never collide with static or other kinematic bodies, sleeping
+bodies wake when one touches them, and a body jointed to a moving kinematic body
+never sleeps. A kinematic body can be a `sensor` (a moving trigger).
+
+```
+box pos=-5,2 size=3,0.3 kinematic swing=-2.5,0 period=6 phase=90 friction=0.8   # ferry
+box pos=0,6 size=4,0.25 kinematic omega=0.35                                     # slow turntable
+```
+
+## Walkers
+
+`walk=SPEED` makes a dynamic body steer its horizontal velocity toward `SPEED`
+(world x, m/s), changing it by at most `walkaccel` per second, before the solver runs.
+Friction, walls and slopes still apply, so a walker is stopped by a wall, slows on a steep
+slope and is carried by a moving platform only if its target speed matches. Combine with
+`fixedrotation` and a vertical `capsule` for a character that steps over low ledges
+with its round bottom. Change `Body::walkSpeed` from code to steer it at run time.
+Walkers never fall asleep.
+
+```
+capsule length=0.8 radius=0.3 angle=90 pos=0,0.7 fixedrotation walk=2.2 friction=0.2
+```
+
+## Compound bodies
+
+A `compound` line starts a body made of several shapes; the `part` lines that follow
+(until any other line) are its shapes. Parts are placed in the compound's own frame:
+`offset=x,y` and `angle=deg` position the part's drawing origin, and each part may
+set its own `density`, `friction` and `restitution` (defaults come from the compound line).
+The compound line takes the usual body options (`pos`, `angle`, `vel`, `kinematic`, `repeat`, `name`, ...)
+but no shape options. The body's centre of mass, mass and inertia follow from the parts,
+and a pair of compounds collides part against part with each part's own material.
+
+```
+compound pos=-2.5,5 angle=15 friction=0.5 name=tee
+  part box size=2.4,0.5
+  part box size=0.5,1.6 offset=0,-1.05
+```
+
+Limits: a compound is not swept for continuous collision (it can be hit by bullets, and
+fast bodies are swept against it while it is at rest, but it is never itself swept), and
+`bullet` has no effect on it.
+
+## Soft bodies
+
+Soft bodies are made of ordinary circle bodies (particles) joined by spring joints, so
+they collide, rest, sleep and draw like anything else. Particles of one soft body never
+collide with each other. Put `gravity` before these lines: a blob's pressure is sized
+from the weight of its particles.
+
+```
+blob  center=x,y [radius=1] [segments=16] [particle=r] [density] [friction] [restitution]
+      [frequency=5] [damping=0.3] [inflation=2] [nobraces] [name=…]
+rope  from=x,y to=x,y [segments=10] [radius=0.08] [density] [friction]
+      [frequency=0] [damping=0.5] [pin=from|to|both|none] [name=…]
+cloth origin=x,y size=W,H grid=COLUMNS,ROWS [radius] [density] [friction]
+      [frequency=12] [damping=0.4] [pin=top|corners|none] [noshear] [nobend] [name=…]
+```
+
+Particles are named `name0`, `name1`, ... so joints can refer to them. `frequency=0`
+makes a rope's links rigid. See [BODIES.md](BODIES.md) for how pressure and
+the springs work and how to tune them.
+
+## Rays
+
+`ray x0 y0 x1 y1` adds a ray that is drawn on every SVG frame, running from its start to the
+first body it meets (a dashed line when it hits nothing), with a dot and a short normal at the hit.
+The command line tool also prints what each ray hits at the end of the run; `--ray x0,y0,x1,y1`
+adds more from the command line.
 
 ## Collision filtering
 
