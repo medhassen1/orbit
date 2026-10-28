@@ -20,6 +20,10 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DORBIT_WERROR=ON
       - run: cmake --build build -j
       - run: ./build/orbit_tests
+      - name: Examples run and check themselves
+        run: ctest --test-dir build --output-on-failure -R example_
+      - name: Installed package works from outside the source tree
+        run: scripts/check_install.sh build
       - name: Smoke test the CLI
         run: ./build/orbit scenes/stack.txt --steps 120 --checksum --ascii
       - name: Smoke test joints, sleeping and sensors
@@ -34,6 +38,17 @@ jobs:
           ./build/orbit scenes/wall.txt --steps 300 --stats
           ./build/orbit scenes/cradle_tight.txt --steps 120 --stats
           ./build/orbit_measure check --scenes scenes
+      - name: Smoke test bodies, soft bodies, queries and events
+        run: |
+          ./build/orbit scenes/capsules.txt --steps 300 --stats
+          ./build/orbit scenes/jelly.txt --steps 300 --stats
+          ./build/orbit scenes/curtain.txt --steps 300 --stats
+          ./build/orbit scenes/elevator.txt --steps 300 --stats
+          ./build/orbit scenes/compound.txt --steps 300 --stats
+          ./build/orbit scenes/character.txt --steps 300 --contact-events
+          ./build/orbit scenes/laser.txt --steps 120 --ray 0,7.5,0,0
+      - name: Benchmarks run (short mode)
+        run: ./build/orbit_bench all --quick
 
   sanitizers:
     runs-on: ubuntu-latest
@@ -42,3 +57,13 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DORBIT_SANITIZE=ON -DORBIT_WERROR=ON
       - run: cmake --build build -j
       - run: ./build/orbit_tests
+      - run: ctest --test-dir build --output-on-failure -R example_
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DORBIT_WERROR=ON
+      - run: cmake --build build -j
+      - run: ./build/orbit_tests
+      - run: ctest --test-dir build --output-on-failure -R example_
